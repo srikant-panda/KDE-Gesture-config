@@ -171,7 +171,12 @@ QVariantList GesturesKcm::gestures() const
 
 bool GesturesKcm::effectLoaded() const
 {
-    return m_effectLoaded;
+    return m_effectLoaded || m_overridePluginLoaded;
+}
+
+bool GesturesKcm::overridePluginLoaded() const
+{
+    return m_overridePluginLoaded;
 }
 
 bool GesturesKcm::testMonitoring() const
@@ -265,8 +270,19 @@ void GesturesKcm::refreshEffectStatus()
     const QDBusReply<bool> reply = QDBusConnection::sessionBus().call(msg, QDBus::Block, 300);
     const bool loaded = reply.isValid() && reply.value();
 
-    if (m_effectLoaded != loaded) {
+    QDBusMessage pluginMsg = QDBusMessage::createMethodCall(
+        QStringLiteral("org.kde.KWin"),
+        QStringLiteral("/Plugins"),
+        QStringLiteral("org.freedesktop.DBus.Properties"),
+        QStringLiteral("Get"));
+    pluginMsg << QStringLiteral("org.kde.KWin.Plugins") << QStringLiteral("LoadedPlugins");
+    const QDBusReply<QVariant> pluginReply = QDBusConnection::sessionBus().call(pluginMsg, QDBus::Block, 300);
+    const bool overrideLoaded = pluginReply.isValid()
+        && pluginReply.value().toStringList().contains(QStringLiteral("kde_gesture_override"));
+
+    if (m_effectLoaded != loaded || m_overridePluginLoaded != overrideLoaded) {
         m_effectLoaded = loaded;
+        m_overridePluginLoaded = overrideLoaded;
         Q_EMIT effectLoadedChanged();
     }
 }

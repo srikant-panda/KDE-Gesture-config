@@ -44,6 +44,18 @@ add_subdirectory(kcm)
 # (D-Bus activated; AllowCustomCommands defaults to false; no shell interpreter.)
 add_subdirectory(command-runner)
 
+# Optional native C++ KWin override plugin -> ${KDE_INSTALL_PLUGINDIR}/kwin/plugins/kde_gesture_override.so
+# Built automatically when KWin dev headers + vulkan-headers are available.
+# Intercepts enabled gestures BEFORE KWin's built-in GlobalShortcut filter and
+# provides Windows 11-style context-aware Overview / Show Desktop behavior.
+find_package(KWin QUIET)
+if(KWin_FOUND)
+    message(STATUS "KWin ${KWin_VERSION} found: building native kde_gesture_override plugin")
+    add_subdirectory(kwin-plugin)
+else()
+    message(STATUS "KWin dev package not found (or missing vulkan-headers): skipping optional kde_gesture_override plugin")
+endif()
+
 if(BUILD_TESTING)
     add_subdirectory(tests)
 endif()

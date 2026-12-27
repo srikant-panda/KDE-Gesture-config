@@ -189,9 +189,9 @@ Kirigami.AbstractCard {
         Kirigami.InlineMessage {
             Layout.fillWidth: true
             Layout.preferredWidth: 0
-            visible: Boolean(card.gestureData.builtInConflictWarning) && card.controlsActive
+            visible: Boolean(card.gestureData.builtInConflictWarning) && card.controlsActive && !kcm.overridePluginLoaded
             type: Kirigami.MessageType.Information
-            text: i18n("KDE's built-in 3-finger swipe may also switch desktops here. Install vulkan-headers if you want us to add the optional C++ override plugin that blocks it.")
+            text: i18n("KDE's built-in 3-finger swipe may also switch desktops until the override plugin is loaded (log out & back in once).")
         }
     }
 }

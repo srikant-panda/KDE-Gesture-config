@@ -36,6 +36,7 @@ class GesturesKcm : public KQuickConfigModule
     Q_PROPERTY(bool allowCustomCommands READ allowCustomCommands WRITE setAllowCustomCommands NOTIFY allowCustomCommandsChanged)
     Q_PROPERTY(QVariantList gestures READ gestures NOTIFY gesturesChanged)
     Q_PROPERTY(bool effectLoaded READ effectLoaded NOTIFY effectLoadedChanged)
+    Q_PROPERTY(bool overridePluginLoaded READ overridePluginLoaded NOTIFY effectLoadedChanged)
     Q_PROPERTY(bool testMonitoring READ testMonitoring NOTIFY testMonitoringChanged)
     Q_PROPERTY(QString configPath READ configPath CONSTANT)
     Q_PROPERTY(QStringList actionTypes READ actionTypes CONSTANT)
@@ -61,6 +62,7 @@ public:
 
     QVariantList gestures() const;
     bool effectLoaded() const;
+    bool overridePluginLoaded() const;
     bool testMonitoring() const;
     QString configPath() const;
     QStringList actionTypes() const;
@@ -118,6 +120,7 @@ private:
     bool m_allowCustomCommands = false;
 
     bool m_effectLoaded = false;
+    bool m_overridePluginLoaded = false;
     bool m_testMonitoring = false;
     QStringList m_cachedShortcuts;
     QProcess *m_monitorProcess = nullptr;

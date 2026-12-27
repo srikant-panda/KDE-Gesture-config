@@ -175,6 +175,8 @@ do_uninstall() {
     rm -rf "${INSTALL_PREFIX}/share/kwin/effects/${EFFECT_ID}"
     rm -f "${INSTALL_PREFIX}/lib/plugins/plasma/kcms/systemsettings/kcm_kde_gesture_plugin.so" \
           "${INSTALL_PREFIX}/lib64/plugins/plasma/kcms/systemsettings/kcm_kde_gesture_plugin.so" \
+          "${INSTALL_PREFIX}/lib/plugins/kwin/plugins/kde_gesture_override.so" \
+          "${INSTALL_PREFIX}/lib64/plugins/kwin/plugins/kde_gesture_override.so" \
           "${INSTALL_PREFIX}/share/applications/kcm_kde_gesture_plugin.desktop" \
           "${INSTALL_PREFIX}/bin/kde-gesture-command-runner" \
           "${INSTALL_PREFIX}/share/dbus-1/services/org.kde.gestureplugin.CommandRunner.service"

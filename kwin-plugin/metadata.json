@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Srikant Panda"
+            }
+        ],
+        "Description": "Native KWin input filter overriding built-in multi-finger touchpad gestures with dynamic Windows-style behavior",
+        "EnabledByDefault": true,
+        "License": "GPL-2.0-or-later",
+        "Name": "KDE Gesture Override"
+    }
+}
