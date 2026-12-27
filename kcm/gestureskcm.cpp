@@ -625,21 +625,24 @@ void GesturesKcm::load()
 void GesturesKcm::save()
 {
     KConfigGroup group(m_config, QString::fromLatin1(kConfigGroupName));
-    group.writeEntry(QStringLiteral("SchemaVersion"), kSchemaVersion);
-    group.writeEntry(QStringLiteral("Enabled"), m_pluginEnabled);
-    group.writeEntry(QStringLiteral("SwipeThreshold"), m_swipeThreshold);
-    group.writeEntry(QStringLiteral("PinchThreshold"), m_pinchThreshold);
-    group.writeEntry(QStringLiteral("Swipe4VerticalThreshold"), m_swipe4VerticalThreshold);
-    group.writeEntry(QStringLiteral("DebounceMs"), m_debounceMs);
-    group.writeEntry(QStringLiteral("AllowCustomCommands"), m_allowCustomCommands);
+    // KConfigBase::Notify is required so KConfigWatcher inside the native KWin
+    // override plugin (kde_gesture_override.so) receives live change signals.
+    constexpr KConfigBase::WriteConfigFlags writeFlags = KConfigBase::Persistent | KConfigBase::Notify;
+    group.writeEntry(QStringLiteral("SchemaVersion"), kSchemaVersion, writeFlags);
+    group.writeEntry(QStringLiteral("Enabled"), m_pluginEnabled, writeFlags);
+    group.writeEntry(QStringLiteral("SwipeThreshold"), m_swipeThreshold, writeFlags);
+    group.writeEntry(QStringLiteral("PinchThreshold"), m_pinchThreshold, writeFlags);
+    group.writeEntry(QStringLiteral("Swipe4VerticalThreshold"), m_swipe4VerticalThreshold, writeFlags);
+    group.writeEntry(QStringLiteral("DebounceMs"), m_debounceMs, writeFlags);
+    group.writeEntry(QStringLiteral("AllowCustomCommands"), m_allowCustomCommands, writeFlags);
 
     for (int i = 0; i < m_definitions.size(); ++i) {
         const GestureDefinition &def = m_definitions.at(i);
         const GestureState &state = m_states.at(i);
 
-        group.writeEntry(def.configPrefix + QStringLiteral("Enabled"), state.enabled);
-        group.writeEntry(def.configPrefix + QStringLiteral("ActionType"), state.actionType);
-        group.writeEntry(def.configPrefix + QStringLiteral("ActionValue"), state.actionValue);
+        group.writeEntry(def.configPrefix + QStringLiteral("Enabled"), state.enabled, writeFlags);
+        group.writeEntry(def.configPrefix + QStringLiteral("ActionType"), state.actionType, writeFlags);
+        group.writeEntry(def.configPrefix + QStringLiteral("ActionValue"), state.actionValue, writeFlags);
     }
 
 #if KCONFIG_VERSION >= QT_VERSION_CHECK(6, 33, 0)

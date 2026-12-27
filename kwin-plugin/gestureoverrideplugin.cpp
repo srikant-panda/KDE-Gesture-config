@@ -109,6 +109,14 @@ GestureOverrideFilter::GestureOverrideFilter()
                                      << "debounce=" << m_debounceMs << "ms)";
                          }
                      });
+
+    // Also reload if the user runs `qdbus6 org.kde.KWin /KWin reconfigure` after manual edits.
+    if (KWin::workspace()) {
+        QObject::connect(KWin::workspace(), &Workspace::configChanged, m_watcher.data(), [this]() {
+            reloadConfig();
+            qInfo() << "KDE-gesture-plugin: Override filter reloaded configuration (workspace reconfigure)";
+        });
+    }
 }
 
 GestureOverrideFilter::~GestureOverrideFilter() = default;
