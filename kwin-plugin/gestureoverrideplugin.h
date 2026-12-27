@@ -78,6 +78,7 @@ private:
 
     // Live interactive Task Switcher (Alt+Tab / Alt+Shift+Tab + 2D grid) helpers
     QObject *tabBoxObject() const;
+    int detectTabBoxColumns(int count, QString &source) const;
     int estimateTabBoxColumns(int count) const;
     bool beginOrStepTabBox(bool forward, const QString &label);
     void stepTabBox2D(int dCol, int dRow, const QString &label);

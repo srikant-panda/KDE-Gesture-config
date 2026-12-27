@@ -19,9 +19,9 @@
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
 #include <QDebug>
-#include <QFontMetrics>
 #include <QGuiApplication>
 #include <QMetaObject>
+#include <QWindow>
 
 #include <algorithm>
 #include <cmath>
@@ -496,6 +496,69 @@ QObject *GestureOverrideFilter::tabBoxObject() const
 #endif
 }
 
+int GestureOverrideFilter::detectTabBoxColumns(int count, QString &source) const
+{
+    if (count <= 1) {
+        source = QStringLiteral("single");
+        return 1;
+    }
+
+    // 1. Inspect the live visible Task Switcher QML window directly (public Qt API only).
+    //    This handles any screen size, fractional scale, font size, theme margin, or layout.
+    auto checkObj = [&](QObject *obj) -> int {
+        if (!obj) {
+            return 0;
+        }
+        const QVariant colsVar = obj->property("gridColumns");
+        const QVariant rowsVar = obj->property("gridRows");
+        if (colsVar.isValid() && rowsVar.isValid()) {
+            const int cols = colsVar.toInt();
+            const int rows = rowsVar.toInt();
+            if (cols > 0 && rows > 0 && cols <= count && cols * rows >= count) {
+                source = QStringLiteral("live-gridColumns");
+                return cols;
+            }
+        }
+        const QVariant cellWVar = obj->property("cellWidth");
+        const QVariant widthVar = obj->property("width");
+        const QVariant countVar = obj->property("count");
+        if (cellWVar.isValid() && widthVar.isValid() && countVar.isValid()) {
+            const qreal cellW = cellWVar.toDouble();
+            const qreal viewW = widthVar.toDouble();
+            const int viewCount = countVar.toInt();
+            if (cellW > 0.0 && viewW > 0.0 && viewCount == count) {
+                source = QStringLiteral("live-GridView");
+                return std::max(1, std::min(count, static_cast<int>(std::floor((viewW + 1.0) / cellW))));
+            }
+        }
+        const QVariant orientVar = obj->property("orientation");
+        if (orientVar.isValid() && countVar.isValid() && countVar.toInt() == count && !cellWVar.isValid()) {
+            source = QStringLiteral("live-ListView");
+            return (orientVar.toInt() == Qt::Horizontal) ? count : 1;
+        }
+        return 0;
+    };
+
+    const QWindowList windows = QGuiApplication::allWindows();
+    for (QWindow *win : windows) {
+        if (!win || !win->isVisible()) {
+            continue;
+        }
+        if (int cols = checkObj(win->property("mainItem").value<QObject *>()); cols > 0) {
+            return cols;
+        }
+        const QList<QObject *> children = win->findChildren<QObject *>();
+        for (QObject *child : children) {
+            if (int cols = checkObj(child); cols > 0) {
+                return cols;
+            }
+        }
+    }
+
+    source = QStringLiteral("estimate");
+    return estimateTabBoxColumns(count);
+}
+
 int GestureOverrideFilter::estimateTabBoxColumns(int count) const
 {
     if (count <= 1) {
@@ -518,7 +581,9 @@ int GestureOverrideFilter::estimateTabBoxColumns(int count) const
         }
     }
 
-    const qreal gridUnit = std::max(12, QFontMetrics(QGuiApplication::font()).height());
+    // Plasma/Kirigami default gridUnit is ~18px at standard 96dpi; fallback uses it
+    // only when the live QML Task Switcher window cannot be inspected yet.
+    const qreal gridUnit = 18.0;
     const qreal maxWidth = screenW * 0.9;
     const qreal maxHeight = screenH * 0.7;
     const qreal hoverMargins = 12.0;
@@ -583,7 +648,8 @@ void GestureOverrideFilter::stepTabBox2D(int dCol, int dRow, const QString &labe
         return;
     }
 
-    const int cols = estimateTabBoxColumns(count);
+    QString colSource;
+    const int cols = detectTabBoxColumns(count, colSource);
     const int rows = (count + cols - 1) / cols;
     const int row = idx / cols;
     const int col = idx % cols;
@@ -620,12 +686,12 @@ void GestureOverrideFilter::stepTabBox2D(int dCol, int dRow, const QString &labe
     }
 
     tabBox->setCurrentClient(clients.at(nextIdx));
-    qInfo().noquote() << QStringLiteral("KDE-gesture-plugin: Task Switcher 2D step (%1 -> %2, grid %3x%4, layout=%5) for %6")
+    qInfo().noquote() << QStringLiteral("KDE-gesture-plugin: Task Switcher 2D step (%1 -> %2, grid %3x%4, src=%5, layout=%6) for %7")
                              .arg(idx)
                              .arg(nextIdx)
                              .arg(cols)
                              .arg(rows)
-                             .arg(m_tabBoxLayoutName, label);
+                             .arg(colSource, m_tabBoxLayoutName, label);
 #else
     Q_UNUSED(dCol)
     Q_UNUSED(dRow)
