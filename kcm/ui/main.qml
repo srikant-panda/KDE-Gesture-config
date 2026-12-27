@@ -280,8 +280,8 @@ KCM.SimpleKCM {
                 commandsAllowed: kcm.allowCustomCommands
                 actionTypes: kcm.actionTypes
 
-                onGestureModified: (idx, enabled, actionType, actionValue) => {
-                    kcm.updateGesture(idx, enabled, actionType, actionValue);
+                onGestureModified: (gestureId, enabled, actionType, actionValue) => {
+                    kcm.updateGestureById(gestureId, enabled, actionType, actionValue);
                 }
             }
         }

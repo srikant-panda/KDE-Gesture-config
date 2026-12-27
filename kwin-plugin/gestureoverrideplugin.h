@@ -51,6 +51,8 @@ public:
     bool pinchGestureCancelled(PointerPinchGestureCancelEvent *event) override;
 
     void reloadConfig();
+    void setCachedBrightness(int value);
+    void setCachedBrightnessMax(int maxValue);
 
 private:
     enum class SwipeAxis {
@@ -68,7 +70,7 @@ private:
     qreal swipeMinDelta() const;
     qreal swipeMinDeltaFor(int fingers, SwipeAxis axis) const;
     qreal swipeStepDelta() const;
-    qreal systemStepDelta() const;
+    qreal systemPercentPerPixel() const;
     qreal pinchMinScaleDelta() const;
     void resetSwipeState();
     void resetPinchState();
@@ -78,6 +80,13 @@ private:
     bool beginOrStepTabBox(bool forward, const QString &label);
     void acceptTabBox();
     void closeTabBox();
+
+    // Fast continuous Volume / Brightness helpers
+    void refreshBrightnessStateAsync();
+    void applyContinuousSystemControl(qreal deltaY, bool flushPending);
+    void applyBrightnessPercentDelta(bool flushPending);
+    void applyVolumePercentDelta();
+    void flushPendingBrightness();
 
     void dispatchGesture(const QString &gestureId);
     void executeRule(const GestureRule &rule);
@@ -106,9 +115,21 @@ private:
     bool m_tabBoxSession = false;
     bool m_systemControlSession = false;
     qreal m_tabBoxStepAccum = 0.0;
-    qreal m_systemStepAccum = 0.0;
+    qreal m_systemPercentAccum = 0.0;
+    QString m_lastSystemGestureId;
     SwipeAxis m_swipeAxis = SwipeAxis::None;
     QPointF m_swipeDelta;
+
+    // Cached PowerDevil brightness state (updated asynchronously + via D-Bus signals)
+    bool m_hasBrightnessValue = false;
+    bool m_hasBrightnessMax = false;
+    bool m_brightnessFetchInFlight = false;
+    bool m_brightnessDirty = false;
+    int m_cachedBrightness = 0;
+    int m_cachedBrightnessMin = 0;
+    int m_cachedBrightnessMax = 0;
+    int m_lastSentBrightness = -1;
+    qint64 m_lastBrightnessSendMs = 0;
 
     // Active pinch tracking
     int m_activePinchFingers = 0;
@@ -127,6 +148,10 @@ class GestureOverridePlugin : public Plugin
 public:
     explicit GestureOverridePlugin();
     ~GestureOverridePlugin() override;
+
+private Q_SLOTS:
+    void onBrightnessChanged(int value);
+    void onBrightnessMaxChanged(int maxValue);
 
 private:
     std::unique_ptr<GestureOverrideFilter> m_filter;

@@ -72,7 +72,9 @@ public:
     QStringList actionTypes() const;
 
     Q_INVOKABLE void updateGesture(int index, bool enabled, const QString &actionType, const QString &actionValue);
+    Q_INVOKABLE void updateGestureById(const QString &gestureId, bool enabled, const QString &actionType, const QString &actionValue);
     Q_INVOKABLE QStringList actionValuesForType(const QString &actionType) const;
+    Q_INVOKABLE QStringList actionValuesForGesture(const QString &gestureId, const QString &actionType) const;
     Q_INVOKABLE QString validateCommand(const QString &command) const;
     Q_INVOKABLE void resetAllToDefaults();
     Q_INVOKABLE void refreshEffectStatus();

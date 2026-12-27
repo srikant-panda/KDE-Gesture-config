@@ -28,6 +28,7 @@ namespace
 {
 constexpr auto kConfigGroupName = "Effect-kde-gesture-plugin";
 constexpr auto kEffectId = "kde-gesture-plugin";
+constexpr auto kSwipe4VerticalId = "swipe-4-vertical";
 constexpr int kSchemaVersion = 2;
 
 const QStringList kSupportedActionTypes = {
@@ -38,6 +39,79 @@ const QStringList kSupportedActionTypes = {
     QStringLiteral("Shortcut"),
     QStringLiteral("Command"),
 };
+
+struct PairedActionOption
+{
+    QString label;
+    QString upValue;
+    QString downValue;
+};
+
+QList<PairedActionOption> pairedOptionsForType(const QString &actionType)
+{
+    if (actionType == QLatin1String("SystemControl")) {
+        return {
+            {QStringLiteral("Volume"), QStringLiteral("VolumeUp"), QStringLiteral("VolumeDown")},
+            {QStringLiteral("Brightness"), QStringLiteral("BrightnessUp"), QStringLiteral("BrightnessDown")},
+        };
+    }
+    if (actionType == QLatin1String("VirtualDesktop")) {
+        return {
+            {QStringLiteral("Next / Previous"), QStringLiteral("Next"), QStringLiteral("Previous")},
+            {QStringLiteral("Previous / Next"), QStringLiteral("Previous"), QStringLiteral("Next")},
+        };
+    }
+    if (actionType == QLatin1String("WindowManagement")) {
+        return {
+            {QStringLiteral("Maximize / Minimize"), QStringLiteral("Maximize"), QStringLiteral("Minimize")},
+            {QStringLiteral("Minimize / Maximize"), QStringLiteral("Minimize"), QStringLiteral("Maximize")},
+            {QStringLiteral("Next / Previous Window"), QStringLiteral("NextWindow"), QStringLiteral("PreviousWindow")},
+            {QStringLiteral("Close"), QStringLiteral("Close"), QStringLiteral("Close")},
+        };
+    }
+    if (actionType == QLatin1String("KWinEffect")) {
+        return {
+            {QStringLiteral("Overview / Show Desktop"), QStringLiteral("Overview"), QStringLiteral("ShowDesktop")},
+            {QStringLiteral("Show Desktop / Overview"), QStringLiteral("ShowDesktop"), QStringLiteral("Overview")},
+            {QStringLiteral("Overview"), QStringLiteral("Overview"), QStringLiteral("Overview")},
+            {QStringLiteral("Show Desktop"), QStringLiteral("ShowDesktop"), QStringLiteral("ShowDesktop")},
+        };
+    }
+    return {};
+}
+
+QString pairedLabelForState(const QString &actionType, const QString &upValue, const QString &downValue)
+{
+    const QList<PairedActionOption> options = pairedOptionsForType(actionType);
+    for (const PairedActionOption &opt : options) {
+        if (opt.upValue == upValue && opt.downValue == downValue) {
+            return opt.label;
+        }
+    }
+    for (const PairedActionOption &opt : options) {
+        if (opt.upValue == upValue || opt.downValue == downValue) {
+            return opt.label;
+        }
+    }
+    if (!options.isEmpty()) {
+        return options.first().label;
+    }
+    return upValue;
+}
+
+void unpackPairedValue(const QString &actionType, const QString &label, QString &upValue, QString &downValue)
+{
+    const QList<PairedActionOption> options = pairedOptionsForType(actionType);
+    for (const PairedActionOption &opt : options) {
+        if (opt.label == label) {
+            upValue = opt.upValue;
+            downValue = opt.downValue;
+            return;
+        }
+    }
+    upValue = label;
+    downValue = label;
+}
 
 QList<GestureDefinition> buildDefinitions()
 {
@@ -170,9 +244,38 @@ QVariantList GesturesKcm::gestures() const
     QVariantList result;
     result.reserve(m_definitions.size());
 
+    int swipe4UpIdx = -1;
+    int swipe4DownIdx = -1;
+    for (int i = 0; i < m_definitions.size(); ++i) {
+        if (m_definitions.at(i).gestureId == QLatin1String("swipe-4-up")) {
+            swipe4UpIdx = i;
+        } else if (m_definitions.at(i).gestureId == QLatin1String("swipe-4-down")) {
+            swipe4DownIdx = i;
+        }
+    }
+
     for (int i = 0; i < m_definitions.size(); ++i) {
         const GestureDefinition &def = m_definitions.at(i);
         const GestureState &state = m_states.at(i);
+
+        // Merge four-finger vertical up & down into a single intuitive entry.
+        if (i == swipe4DownIdx && swipe4UpIdx != -1) {
+            continue;
+        }
+        if (i == swipe4UpIdx && swipe4DownIdx != -1) {
+            const GestureState &downState = m_states.at(swipe4DownIdx);
+            QVariantMap item;
+            item.insert(QStringLiteral("gestureId"), QString::fromLatin1(kSwipe4VerticalId));
+            item.insert(QStringLiteral("label"), i18n("Four-finger vertical swipe"));
+            item.insert(QStringLiteral("category"), i18n("4-finger Swipe (Up / Down)"));
+            item.insert(QStringLiteral("enabled"), state.enabled || downState.enabled);
+            item.insert(QStringLiteral("actionType"), state.actionType);
+            item.insert(QStringLiteral("actionValue"), pairedLabelForState(state.actionType, state.actionValue, downState.actionValue));
+            item.insert(QStringLiteral("builtInConflictWarning"), false);
+            item.insert(QStringLiteral("isPair"), true);
+            result.append(item);
+            continue;
+        }
 
         QVariantMap item;
         item.insert(QStringLiteral("gestureId"), def.gestureId);
@@ -182,6 +285,7 @@ QVariantList GesturesKcm::gestures() const
         item.insert(QStringLiteral("actionType"), state.actionType);
         item.insert(QStringLiteral("actionValue"), state.actionValue);
         item.insert(QStringLiteral("builtInConflictWarning"), def.builtInConflictWarning);
+        item.insert(QStringLiteral("isPair"), false);
         result.append(item);
     }
 
@@ -251,6 +355,22 @@ QStringList GesturesKcm::actionValuesForType(const QString &actionType) const
     return {};
 }
 
+QStringList GesturesKcm::actionValuesForGesture(const QString &gestureId, const QString &actionType) const
+{
+    if (gestureId == QLatin1String(kSwipe4VerticalId)) {
+        const QList<PairedActionOption> options = pairedOptionsForType(actionType);
+        if (!options.isEmpty()) {
+            QStringList labels;
+            labels.reserve(options.size());
+            for (const PairedActionOption &opt : options) {
+                labels.append(opt.label);
+            }
+            return labels;
+        }
+    }
+    return actionValuesForType(actionType);
+}
+
 QString GesturesKcm::validateCommand(const QString &command) const
 {
     const CommandValidator::ValidationResult result = CommandValidator::validate(command);
@@ -280,6 +400,34 @@ void GesturesKcm::updateGesture(int index, bool enabled, const QString &actionTy
     // Intentionally do not emit gesturesChanged() here to avoid recreating
     // Repeater delegates mid-edit or looping on ComboBox editText bindings.
     updateDirtyState();
+}
+
+void GesturesKcm::updateGestureById(const QString &gestureId, bool enabled, const QString &actionType, const QString &actionValue)
+{
+    const QString trimmedType = actionType.trimmed();
+    const QString trimmedValue = actionValue.trimmed();
+
+    if (gestureId == QLatin1String(kSwipe4VerticalId)) {
+        QString upValue;
+        QString downValue;
+        unpackPairedValue(trimmedType, trimmedValue, upValue, downValue);
+
+        for (int i = 0; i < m_definitions.size(); ++i) {
+            if (m_definitions.at(i).gestureId == QLatin1String("swipe-4-up")) {
+                updateGesture(i, enabled, trimmedType, upValue);
+            } else if (m_definitions.at(i).gestureId == QLatin1String("swipe-4-down")) {
+                updateGesture(i, enabled, trimmedType, downValue);
+            }
+        }
+        return;
+    }
+
+    for (int i = 0; i < m_definitions.size(); ++i) {
+        if (m_definitions.at(i).gestureId == gestureId) {
+            updateGesture(i, enabled, trimmedType, trimmedValue);
+            return;
+        }
+    }
 }
 
 void GesturesKcm::resetAllToDefaults()

@@ -15,6 +15,8 @@
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusPendingCall>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
 #include <QDebug>
 #include <QMetaObject>
 
@@ -50,6 +52,10 @@ constexpr auto kConfigGroupName = "Effect-kde-gesture-plugin";
 constexpr qreal kBaseSwipeDelta = 110.0;
 constexpr qreal kBasePinchScaleDelta = 0.22;
 constexpr qreal kAxisLockThreshold = 10.0;
+constexpr qint64 kBrightnessSendIntervalMs = 16;
+constexpr auto kPowerService = "org.kde.Solid.PowerManagement";
+constexpr auto kBrightnessPath = "/org/kde/Solid/PowerManagement/Actions/BrightnessControl";
+constexpr auto kBrightnessIface = "org.kde.Solid.PowerManagement.Actions.BrightnessControl";
 
 const QStringList kValidActionTypes = {
     QStringLiteral("WindowManagement"),
@@ -89,6 +95,7 @@ GestureOverrideFilter::GestureOverrideFilter()
 {
     m_clock.start();
     reloadConfig();
+    refreshBrightnessStateAsync();
 
     QObject::connect(m_watcher.data(), &KConfigWatcher::configChanged, m_watcher.data(),
                      [this](const KConfigGroup &group, const QByteArrayList &) {
@@ -203,14 +210,202 @@ qreal GestureOverrideFilter::swipeStepDelta() const
     return std::max<qreal>(22.0, swipeMinDelta() * 0.55);
 }
 
-qreal GestureOverrideFilter::systemStepDelta() const
+qreal GestureOverrideFilter::systemPercentPerPixel() const
 {
-    return std::max<qreal>(12.0, swipeMinDeltaFor(4, SwipeAxis::Vertical) * 0.45);
+    // Maps KCM slider 0% (threshold 100) .. 100% (threshold 30) to a fast,
+    // proportional speed curve (percentage points per touchpad unit):
+    //   0%   -> 0.30 %/px (~333 px for full 0-100%)
+    //   50%  -> 0.68 %/px (~148 px for full 0-100%)
+    //   71%  -> 1.07 %/px (~94 px for full 0-100%, default)
+    //   100% -> 1.80 %/px (~56 px for full 0-100%)
+    const qreal norm = std::clamp((100.0 - static_cast<qreal>(m_swipe4VerticalThresholdPercent)) / 70.0, 0.0, 1.0);
+    return 0.30 + 1.50 * (norm * norm);
 }
 
 qreal GestureOverrideFilter::pinchMinScaleDelta() const
 {
     return kBasePinchScaleDelta * (static_cast<qreal>(m_pinchThresholdPercent) / 100.0);
+}
+
+void GestureOverrideFilter::setCachedBrightness(int value)
+{
+    // Ignore echoed signals during an active drag so in-flight calls do not snap back.
+    if (m_systemControlSession) {
+        return;
+    }
+    m_cachedBrightness = value;
+    m_hasBrightnessValue = true;
+}
+
+void GestureOverrideFilter::setCachedBrightnessMax(int maxValue)
+{
+    if (maxValue > 0) {
+        m_cachedBrightnessMax = maxValue;
+        m_hasBrightnessMax = true;
+    }
+}
+
+void GestureOverrideFilter::refreshBrightnessStateAsync()
+{
+    if (m_brightnessFetchInFlight) {
+        return;
+    }
+    m_brightnessFetchInFlight = true;
+
+    auto bus = QDBusConnection::sessionBus();
+    QDBusMessage getVal = QDBusMessage::createMethodCall(
+        QString::fromLatin1(kPowerService),
+        QString::fromLatin1(kBrightnessPath),
+        QString::fromLatin1(kBrightnessIface),
+        QStringLiteral("brightness"));
+    auto *valWatcher = new QDBusPendingCallWatcher(bus.asyncCall(getVal), m_watcher.data());
+    QObject::connect(valWatcher, &QDBusPendingCallWatcher::finished, m_watcher.data(), [this](QDBusPendingCallWatcher *w) {
+        QDBusPendingReply<int> reply = *w;
+        if (reply.isValid() && !m_systemControlSession) {
+            m_cachedBrightness = reply.value();
+            m_hasBrightnessValue = true;
+        }
+        w->deleteLater();
+        m_brightnessFetchInFlight = false;
+    });
+
+    QDBusMessage getMax = QDBusMessage::createMethodCall(
+        QString::fromLatin1(kPowerService),
+        QString::fromLatin1(kBrightnessPath),
+        QString::fromLatin1(kBrightnessIface),
+        QStringLiteral("brightnessMax"));
+    auto *maxWatcher = new QDBusPendingCallWatcher(bus.asyncCall(getMax), m_watcher.data());
+    QObject::connect(maxWatcher, &QDBusPendingCallWatcher::finished, m_watcher.data(), [this](QDBusPendingCallWatcher *w) {
+        QDBusPendingReply<int> reply = *w;
+        if (reply.isValid() && reply.value() > 0) {
+            m_cachedBrightnessMax = reply.value();
+            m_hasBrightnessMax = true;
+        }
+        w->deleteLater();
+    });
+}
+
+void GestureOverrideFilter::flushPendingBrightness()
+{
+    if (!m_brightnessDirty || !m_hasBrightnessValue || !m_hasBrightnessMax || m_cachedBrightnessMax <= m_cachedBrightnessMin) {
+        return;
+    }
+    const int target = std::clamp(m_cachedBrightness, m_cachedBrightnessMin, m_cachedBrightnessMax);
+    m_brightnessDirty = false;
+    if (target == m_lastSentBrightness) {
+        return;
+    }
+    m_lastSentBrightness = target;
+    m_lastBrightnessSendMs = m_clock.elapsed();
+
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        QString::fromLatin1(kPowerService),
+        QString::fromLatin1(kBrightnessPath),
+        QString::fromLatin1(kBrightnessIface),
+        QStringLiteral("setBrightness"));
+    msg << target;
+    QDBusConnection::sessionBus().asyncCall(msg);
+}
+
+void GestureOverrideFilter::applyBrightnessPercentDelta(bool flushPending)
+{
+    if (m_hasBrightnessValue && m_hasBrightnessMax && m_cachedBrightnessMax > m_cachedBrightnessMin) {
+        const qreal range = static_cast<qreal>(m_cachedBrightnessMax - m_cachedBrightnessMin);
+        const int rawDelta = static_cast<int>(std::llround((m_systemPercentAccum / 100.0) * range));
+        if (rawDelta != 0) {
+            const int next = std::clamp(m_cachedBrightness + rawDelta, m_cachedBrightnessMin, m_cachedBrightnessMax);
+            m_systemPercentAccum -= (static_cast<qreal>(rawDelta) / range) * 100.0;
+            if (next != m_cachedBrightness) {
+                m_cachedBrightness = next;
+                m_brightnessDirty = true;
+            }
+        }
+        const qint64 now = m_clock.elapsed();
+        if (m_brightnessDirty && (flushPending || (now - m_lastBrightnessSendMs) >= kBrightnessSendIntervalMs)) {
+            flushPendingBrightness();
+        }
+        return;
+    }
+
+    // Fallback if PowerDevil D-Bus brightness state is not cached yet:
+    // use 5% shortcut steps so it still feels fast.
+    int steps = 0;
+    while (std::abs(m_systemPercentAccum) >= 5.0 && steps < 6) {
+        const bool up = m_systemPercentAccum > 0;
+        executeSystemControl(up ? QStringLiteral("BrightnessUp") : QStringLiteral("BrightnessDown"), false);
+        m_systemPercentAccum += up ? -5.0 : 5.0;
+        ++steps;
+    }
+    if (steps == 0 && std::abs(m_systemPercentAccum) >= 1.0) {
+        const bool up = m_systemPercentAccum > 0;
+        executeSystemControl(up ? QStringLiteral("BrightnessUp") : QStringLiteral("BrightnessDown"), true);
+        m_systemPercentAccum += up ? -1.0 : 1.0;
+    }
+}
+
+void GestureOverrideFilter::applyVolumePercentDelta()
+{
+    // Consume 5% chunks first with normal volume shortcuts (fast + native OSD),
+    // then apply remaining whole 1% steps for smooth pixel-accurate tracking.
+    int bigSteps = 0;
+    while (std::abs(m_systemPercentAccum) >= 5.0 && bigSteps < 6) {
+        const bool up = m_systemPercentAccum > 0;
+        executeSystemControl(up ? QStringLiteral("VolumeUp") : QStringLiteral("VolumeDown"), false);
+        m_systemPercentAccum += up ? -5.0 : 5.0;
+        ++bigSteps;
+    }
+    int smallSteps = 0;
+    while (std::abs(m_systemPercentAccum) >= 1.0 && smallSteps < 4) {
+        const bool up = m_systemPercentAccum > 0;
+        executeSystemControl(up ? QStringLiteral("VolumeUp") : QStringLiteral("VolumeDown"), true);
+        m_systemPercentAccum += up ? -1.0 : 1.0;
+        ++smallSteps;
+    }
+}
+
+void GestureOverrideFilter::applyContinuousSystemControl(qreal deltaY, bool flushPending)
+{
+    if (deltaY == 0.0) {
+        if (flushPending) {
+            flushPendingBrightness();
+        }
+        return;
+    }
+
+    const qreal percentDelta = -deltaY * systemPercentPerPixel();
+    const bool movingUp = deltaY < 0.0;
+    const QString id = QStringLiteral("swipe-%1-%2").arg(m_activeSwipeFingers).arg(movingUp ? QStringLiteral("up") : QStringLiteral("down"));
+    const auto it = m_rules.constFind(id);
+    if (it == m_rules.constEnd() || !it->enabled || it->actionType != QLatin1String("SystemControl")) {
+        if (flushPending) {
+            flushPendingBrightness();
+        }
+        return;
+    }
+
+    const QString &value = it->actionValue;
+    const bool isBrightness = (value == QLatin1String("BrightnessUp") || value == QLatin1String("BrightnessDown"));
+    const bool isVolume = (value == QLatin1String("VolumeUp") || value == QLatin1String("VolumeDown"));
+    if (!isBrightness && !isVolume) {
+        return;
+    }
+
+    const bool inverted = isBrightness
+        ? ((movingUp && value == QLatin1String("BrightnessDown")) || (!movingUp && value == QLatin1String("BrightnessUp")))
+        : ((movingUp && value == QLatin1String("VolumeDown")) || (!movingUp && value == QLatin1String("VolumeUp")));
+
+    m_systemPercentAccum += inverted ? -percentDelta : percentDelta;
+
+    if (m_lastSystemGestureId != id && std::abs(m_systemPercentAccum) >= 1.0) {
+        m_lastSystemGestureId = id;
+        qInfo().noquote() << QStringLiteral("KDE-gesture-plugin: %1 detected").arg(it->label);
+    }
+
+    if (isBrightness) {
+        applyBrightnessPercentDelta(flushPending);
+    } else {
+        applyVolumePercentDelta();
+    }
 }
 
 void GestureOverrideFilter::resetSwipeState()
@@ -220,7 +415,10 @@ void GestureOverrideFilter::resetSwipeState()
     m_tabBoxSession = false;
     m_systemControlSession = false;
     m_tabBoxStepAccum = 0.0;
-    m_systemStepAccum = 0.0;
+    m_systemPercentAccum = 0.0;
+    m_lastSystemGestureId.clear();
+    m_brightnessDirty = false;
+    m_lastSentBrightness = -1;
     m_swipeAxis = SwipeAxis::None;
     m_swipeDelta = QPointF();
 }
@@ -329,6 +527,11 @@ bool GestureOverrideFilter::swipeGestureBegin(PointerSwipeGestureBeginEvent *eve
 
     resetSwipeState();
     m_activeSwipeFingers = event->fingerCount;
+    if (event->fingerCount == 4
+        && (isContinuousSystemGesture(QStringLiteral("swipe-4-up"))
+            || isContinuousSystemGesture(QStringLiteral("swipe-4-down")))) {
+        refreshBrightnessStateAsync();
+    }
     return true; // Consume so KDE's built-in gesture handler does NOT also fire
 }
 
@@ -374,20 +577,24 @@ bool GestureOverrideFilter::swipeGestureUpdate(PointerSwipeGestureUpdateEvent *e
         return true;
     }
 
-    // Smooth continuous Volume / Brightness stepping while dragging 4 fingers up/down
+    // Smooth, fast proportional Volume / Brightness control while dragging 4 fingers up/down
     if (m_systemControlSession && m_swipeAxis == SwipeAxis::Vertical) {
-        m_systemStepAccum += event->delta.y();
-        const qreal step = systemStepDelta();
-        while (std::abs(m_systemStepAccum) >= step) {
-            const bool movingUp = m_systemStepAccum < 0;
-            const QString id = QStringLiteral("swipe-%1-%2").arg(m_activeSwipeFingers).arg(movingUp ? QStringLiteral("up") : QStringLiteral("down"));
-            const auto it = m_rules.constFind(id);
-            if (it != m_rules.constEnd() && it->enabled && it->actionType == QLatin1String("SystemControl")) {
-                executeSystemControl(it->actionValue, true);
-            }
-            m_systemStepAccum += movingUp ? step : -step;
-        }
+        applyContinuousSystemControl(event->delta.y(), false);
         return true;
+    }
+
+    // Trigger immediately on update once axis locks for continuous Volume / Brightness
+    // (carries the entire initial finger travel so it responds instantly with no deadzone).
+    if (!m_swipeFired && m_swipeAxis == SwipeAxis::Vertical) {
+        const QString id = resolveSwipeGestureId(m_activeSwipeFingers, m_swipeAxis, m_swipeDelta.x(), m_swipeDelta.y());
+        if (!id.isEmpty() && isContinuousSystemGesture(id)) {
+            m_swipeFired = true;
+            m_systemControlSession = true;
+            m_systemPercentAccum = 0.0;
+            m_lastSystemGestureId.clear();
+            applyContinuousSystemControl(m_swipeDelta.y(), false);
+            return true;
+        }
     }
 
     // Trigger immediately on update once threshold is reached (snappy Windows 11 feel)
@@ -409,17 +616,6 @@ bool GestureOverrideFilter::swipeGestureUpdate(PointerSwipeGestureUpdateEvent *e
                         return true;
                     }
                 }
-                if (m_swipeAxis == SwipeAxis::Vertical && isContinuousSystemGesture(id)) {
-                    const auto it = m_rules.constFind(id);
-                    if (it != m_rules.constEnd()) {
-                        qInfo().noquote() << QStringLiteral("KDE-gesture-plugin: %1 detected").arg(it->label);
-                        executeSystemControl(it->actionValue, true);
-                        m_swipeFired = true;
-                        m_systemControlSession = true;
-                        m_systemStepAccum = 0.0;
-                        return true;
-                    }
-                }
                 m_swipeFired = true;
                 dispatchGesture(id);
             }
@@ -438,6 +634,12 @@ bool GestureOverrideFilter::swipeGestureEnd(PointerSwipeGestureEndEvent *)
     if (m_tabBoxSession) {
         // Release fingers => accept highlighted window and close Task Switcher!
         acceptTabBox();
+        resetSwipeState();
+        return true;
+    }
+
+    if (m_systemControlSession) {
+        flushPendingBrightness();
         resetSwipeState();
         return true;
     }
@@ -734,6 +936,20 @@ GestureOverridePlugin::GestureOverridePlugin()
     : Plugin()
     , m_filter(std::make_unique<GestureOverrideFilter>())
 {
+    auto bus = QDBusConnection::sessionBus();
+    bus.connect(QString::fromLatin1(kPowerService),
+                QString::fromLatin1(kBrightnessPath),
+                QString::fromLatin1(kBrightnessIface),
+                QStringLiteral("brightnessChanged"),
+                this,
+                SLOT(onBrightnessChanged(int)));
+    bus.connect(QString::fromLatin1(kPowerService),
+                QString::fromLatin1(kBrightnessPath),
+                QString::fromLatin1(kBrightnessIface),
+                QStringLiteral("brightnessMaxChanged"),
+                this,
+                SLOT(onBrightnessMaxChanged(int)));
+
     if (KWin::input()) {
         KWin::input()->installInputEventFilter(m_filter.get());
         qInfo() << "KDE-gesture-plugin: Native KWin gesture override plugin loaded (blocking conflicting built-in gestures)";
@@ -746,6 +962,20 @@ GestureOverridePlugin::~GestureOverridePlugin()
 {
     m_filter.reset();
     qInfo() << "KDE-gesture-plugin: Native KWin gesture override plugin unloaded";
+}
+
+void GestureOverridePlugin::onBrightnessChanged(int value)
+{
+    if (m_filter) {
+        m_filter->setCachedBrightness(value);
+    }
+}
+
+void GestureOverridePlugin::onBrightnessMaxChanged(int maxValue)
+{
+    if (m_filter) {
+        m_filter->setCachedBrightnessMax(maxValue);
+    }
 }
 
 std::unique_ptr<Plugin> GestureOverridePluginFactory::create() const

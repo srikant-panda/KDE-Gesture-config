@@ -29,15 +29,19 @@ Kirigami.ScrollablePage {
     }
 
     function recordDetection(gestureId, label, timestamp) {
+        const cardId = (gestureId === "swipe-4-up" || gestureId === "swipe-4-down")
+            ? "swipe-4-vertical"
+            : gestureId;
+
         const nextCounts = Object.assign({}, hitCounts);
-        nextCounts[gestureId] = (nextCounts[gestureId] || 0) + 1;
+        nextCounts[cardId] = (nextCounts[cardId] || 0) + 1;
         hitCounts = nextCounts;
 
         const nextTimes = Object.assign({}, lastTimes);
-        nextTimes[gestureId] = timestamp;
+        nextTimes[cardId] = timestamp;
         lastTimes = nextTimes;
 
-        lastDetectedId = gestureId;
+        lastDetectedId = cardId;
 
         const nextEvents = [{ gestureId: gestureId, label: label, timestamp: timestamp }].concat(recentEvents);
         recentEvents = nextEvents.slice(0, 20);

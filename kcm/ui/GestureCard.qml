@@ -18,11 +18,12 @@ Kirigami.AbstractCard {
     required property bool commandsAllowed
     required property var actionTypes
 
-    signal gestureModified(int index, bool enabled, string actionType, string actionValue)
+    signal gestureModified(string gestureId, bool enabled, string actionType, string actionValue)
 
     readonly property bool controlsActive: card.engineEnabled && enabledSwitch.checked
     readonly property bool isWide: card.width >= Kirigami.Units.gridUnit * 24
     readonly property string currentType: actionTypes[actionTypeCombo.currentIndex] || "WindowManagement"
+    readonly property bool valueEditable: currentType === "Command" || currentType === "Shortcut"
     readonly property string commandError: currentType === "Command" && actionValueCombo.editText.trim().length > 0
         ? kcm.validateCommand(actionValueCombo.editText)
         : ""
@@ -53,11 +54,17 @@ Kirigami.AbstractCard {
         enabledSwitch.checked = Boolean(gestureData.enabled);
         const typeIdx = Math.max(0, actionTypes.indexOf(gestureData.actionType));
         actionTypeCombo.currentIndex = typeIdx;
-        presetValues = kcm.actionValuesForType(gestureData.actionType);
+        presetValues = kcm.actionValuesForGesture(gestureData.gestureId, gestureData.actionType);
         const targetValue = gestureData.actionValue || "";
         const valIdx = presetValues.indexOf(targetValue);
-        actionValueCombo.currentIndex = valIdx;
-        actionValueCombo.editText = targetValue;
+        if (valIdx >= 0) {
+            actionValueCombo.currentIndex = valIdx;
+        } else if (presetValues.length > 0 && !card.valueEditable) {
+            actionValueCombo.currentIndex = 0;
+        } else {
+            actionValueCombo.currentIndex = -1;
+        }
+        actionValueCombo.editText = valIdx >= 0 ? targetValue : (card.valueEditable ? targetValue : (presetValues[0] || ""));
         _syncing = false;
     }
 
@@ -66,8 +73,10 @@ Kirigami.AbstractCard {
             return;
         }
         const selectedType = actionTypes[actionTypeCombo.currentIndex] || "WindowManagement";
-        const selectedValue = actionValueCombo.editText.trim();
-        card.gestureModified(card.gestureIndex, enabledSwitch.checked, selectedType, selectedValue);
+        const selectedValue = (selectedType === "Command" || selectedType === "Shortcut")
+            ? actionValueCombo.editText.trim()
+            : (actionValueCombo.currentText || "").trim();
+        card.gestureModified(card.gestureData.gestureId, enabledSwitch.checked, selectedType, selectedValue);
     }
 
     onGestureDataChanged: _syncFromModel()
@@ -138,12 +147,17 @@ Kirigami.AbstractCard {
                     if (card._syncing) {
                         return;
                     }
+                    card._syncing = true;
                     const newType = card.actionTypes[currentIndex];
-                    card.presetValues = kcm.actionValuesForType(newType);
+                    card.presetValues = kcm.actionValuesForGesture(card.gestureData.gestureId, newType);
                     if (card.presetValues.length > 0 && card.presetValues.indexOf(actionValueCombo.editText) === -1) {
                         actionValueCombo.currentIndex = 0;
                         actionValueCombo.editText = card.presetValues[0];
+                    } else if (card.presetValues.length === 0) {
+                        actionValueCombo.currentIndex = -1;
+                        actionValueCombo.editText = "";
                     }
+                    card._syncing = false;
                     card._emitChange();
                 }
             }
@@ -160,19 +174,23 @@ Kirigami.AbstractCard {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 wheelEnabled: false
-                editable: true
+                editable: card.valueEditable
                 model: card.presetValues
 
                 onActivated: {
                     if (card._syncing) {
                         return;
                     }
-                    editText = textAt(currentIndex);
+                    if (editable) {
+                        editText = textAt(currentIndex);
+                    }
                     card._emitChange();
                 }
 
                 onEditTextChanged: {
-                    card._emitChange();
+                    if (editable) {
+                        card._emitChange();
+                    }
                 }
             }
         }
