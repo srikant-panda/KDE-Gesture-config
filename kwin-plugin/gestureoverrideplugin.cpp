@@ -1034,6 +1034,24 @@ void GestureOverrideFilter::executeRule(const GestureRule &rule)
                                   inOverview ? QStringLiteral("true") : QStringLiteral("false"),
                                   showingDesktop ? QStringLiteral("true") : QStringLiteral("false"));
 
+    // Inside Overview, both 3-finger and 4-finger horizontal swipes switch virtual
+    // desktops using the same direction configured for 4-finger horizontal swipe
+    // (default natural direction: left -> Next, right -> Previous).
+    if (inOverview && (rule.gestureId == QLatin1String("swipe-3-left") || rule.gestureId == QLatin1String("swipe-3-right"))) {
+        const bool isLeft = (rule.gestureId == QLatin1String("swipe-3-left"));
+        const QString mirrorId = isLeft ? QStringLiteral("swipe-4-left") : QStringLiteral("swipe-4-right");
+        QString desktopAction = isLeft ? QStringLiteral("Next") : QStringLiteral("Previous");
+        const auto mirrorIt = m_rules.constFind(mirrorId);
+        if (mirrorIt != m_rules.constEnd() && mirrorIt->actionType == QLatin1String("VirtualDesktop")
+            && (mirrorIt->actionValue == QLatin1String("Next") || mirrorIt->actionValue == QLatin1String("Previous"))) {
+            desktopAction = mirrorIt->actionValue;
+        }
+        invokeKWinShortcut(desktopAction == QLatin1String("Next")
+                               ? QStringLiteral("Switch to Next Desktop")
+                               : QStringLiteral("Switch to Previous Desktop"));
+        return;
+    }
+
     if (rule.actionType == QLatin1String("KWinEffect")) {
         if (rule.actionValue == QLatin1String("Overview")) {
             if (!inOverview) {
