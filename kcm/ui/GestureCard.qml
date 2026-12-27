@@ -26,6 +26,24 @@ Kirigami.AbstractCard {
     readonly property string commandError: currentType === "Command" && actionValueCombo.editText.trim().length > 0
         ? kcm.validateCommand(actionValueCombo.editText)
         : ""
+
+    readonly property var friendlyTypeLabels: ({
+        "WindowManagement": i18n("Window"),
+        "KWinEffect": i18n("Desktop Effect"),
+        "VirtualDesktop": i18n("Virtual Desktop"),
+        "Shortcut": i18n("Shortcut"),
+        "Command": i18n("App / Command")
+    })
+
+    readonly property var displayActionTypes: {
+        const list = [];
+        for (let i = 0; i < actionTypes.length; ++i) {
+            const key = actionTypes[i];
+            list.push(friendlyTypeLabels[key] || key);
+        }
+        return list;
+    }
+
     property var presetValues: []
     property bool _syncing: false
 
@@ -77,7 +95,7 @@ Kirigami.AbstractCard {
                 }
 
                 QQC2.Label {
-                    text: card.gestureData.category + "  •  " + card.gestureData.gestureId
+                    text: card.gestureData.category
                     font: Kirigami.Theme.smallFont
                     opacity: 0.7
                     elide: Text.ElideRight
@@ -87,14 +105,14 @@ Kirigami.AbstractCard {
 
             QQC2.Switch {
                 id: enabledSwitch
-                text: checked ? i18n("Enabled") : i18n("Disabled")
+                text: checked ? i18n("On") : i18n("Off")
                 enabled: card.engineEnabled
                 Layout.alignment: card.isWide ? Qt.AlignRight | Qt.AlignVCenter : Qt.AlignLeft
                 onToggled: card._emitChange()
             }
         }
 
-        // Action controls: 2-column grid on wide screens, stacked on narrow screens
+        // Action controls: click-only dropdowns (wheelEnabled: false)
         GridLayout {
             Layout.fillWidth: true
             columns: card.isWide ? 2 : 1
@@ -103,16 +121,17 @@ Kirigami.AbstractCard {
             enabled: card.controlsActive
 
             QQC2.Label {
-                text: i18n("Action type:")
+                text: i18n("Action:")
                 Layout.alignment: Qt.AlignVCenter
-                Layout.minimumWidth: card.isWide ? Kirigami.Units.gridUnit * 7 : 0
+                Layout.minimumWidth: card.isWide ? Kirigami.Units.gridUnit * 5 : 0
             }
 
             QQC2.ComboBox {
                 id: actionTypeCombo
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
-                model: card.actionTypes
+                wheelEnabled: false
+                model: card.displayActionTypes
 
                 onActivated: {
                     if (card._syncing) {
@@ -129,16 +148,17 @@ Kirigami.AbstractCard {
             }
 
             QQC2.Label {
-                text: i18n("Action value:")
+                text: i18n("Do:")
                 Layout.alignment: Qt.AlignVCenter
                 Layout.topMargin: card.isWide ? 0 : Kirigami.Units.smallSpacing
-                Layout.minimumWidth: card.isWide ? Kirigami.Units.gridUnit * 7 : 0
+                Layout.minimumWidth: card.isWide ? Kirigami.Units.gridUnit * 5 : 0
             }
 
             QQC2.ComboBox {
                 id: actionValueCombo
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
+                wheelEnabled: false
                 editable: true
                 model: card.presetValues
 
@@ -163,7 +183,7 @@ Kirigami.AbstractCard {
             type: card.commandError.length > 0 ? Kirigami.MessageType.Error : Kirigami.MessageType.Warning
             text: card.commandError.length > 0
                 ? i18n("Invalid command: %1", card.commandError)
-                : i18n("Custom commands are currently disabled globally. Turn on 'Custom commands' above and confirm the security prompt to allow execution.")
+                : i18n("Turn on 'Apps & commands' above to allow running this action.")
         }
 
         Kirigami.InlineMessage {
@@ -171,7 +191,7 @@ Kirigami.AbstractCard {
             Layout.preferredWidth: 0
             visible: Boolean(card.gestureData.builtInConflictWarning) && card.controlsActive
             type: Kirigami.MessageType.Information
-            text: i18n("Note: KWin's built-in 3-finger horizontal swipe may also trigger alongside this gesture.")
+            text: i18n("KDE's built-in 3-finger swipe may also switch desktops here. Install vulkan-headers if you want us to add the optional C++ override plugin that blocks it.")
         }
     }
 }

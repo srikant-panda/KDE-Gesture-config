@@ -34,8 +34,8 @@ KCM.SimpleKCM {
 
     Kirigami.PromptDialog {
         id: customCommandConfirmDialog
-        title: i18n("Enable Custom Commands?")
-        subtitle: i18n("Gestures mapped to 'Command' will launch local executables directly with your user privileges via kde-gesture-command-runner. Shell interpreters (sh/bash) and metacharacters (;, |, &&, $(), etc.) are blocked, and only commands saved in kwinrc are allowed.")
+        title: i18n("Allow Apps & Commands?")
+        subtitle: i18n("Gestures set to 'App / Command' will open the chosen app directly. Only commands saved in your settings are allowed, and shell tricks (like ;, |, or bash) are blocked.")
         standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
 
         onAccepted: {
@@ -55,7 +55,7 @@ KCM.SimpleKCM {
             Layout.preferredWidth: 0
             visible: !kcm.effectLoaded
             type: Kirigami.MessageType.Warning
-            text: i18n("The KWin effect 'kde-gesture-plugin' is not currently loaded. Enable it in System Settings → Window Management → Desktop Effects (or run qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect kde-gesture-plugin).")
+            text: i18n("The plugin is not active yet. Turn on 'KDE Gesture Plugin' under System Settings → Window Management → Desktop Effects.")
         }
 
         // General settings card
@@ -68,16 +68,16 @@ KCM.SimpleKCM {
                 wideMode: root.isWide
 
                 QQC2.Switch {
-                    Kirigami.FormData.label: i18n("Gesture engine:")
-                    text: checked ? i18n("Enable gesture actions") : i18n("Gesture actions paused")
+                    Kirigami.FormData.label: i18n("Touchpad gestures:")
+                    text: checked ? i18n("On") : i18n("Paused")
                     checked: kcm.pluginEnabled
                     onToggled: kcm.pluginEnabled = checked
                 }
 
                 QQC2.Switch {
                     id: allowCommandsSwitch
-                    Kirigami.FormData.label: i18n("Custom commands:")
-                    text: checked ? i18n("Allowed (strictly validated)") : i18n("Disabled (safer default)")
+                    Kirigami.FormData.label: i18n("Apps & commands:")
+                    text: checked ? i18n("Allowed") : i18n("Off")
                     checked: kcm.allowCustomCommands
                     onToggled: {
                         if (checked && !kcm.allowCustomCommands) {
@@ -88,23 +88,13 @@ KCM.SimpleKCM {
                         }
                     }
                 }
-
-                QQC2.Label {
-                    Kirigami.FormData.label: i18n("Config file:")
-                    text: kcm.configPath + " [Effect-kde-gesture-plugin]"
-                    font: Kirigami.Theme.smallFont
-                    opacity: 0.75
-                    wrapMode: Text.WrapAnywhere
-                    Layout.fillWidth: true
-                    Layout.preferredWidth: 0
-                }
             }
         }
 
-        // Sensitivity & Thresholds section
+        // Feel & Timing section (friendly names for thresholds and debounce)
         Kirigami.Heading {
             level: 3
-            text: i18n("Sensitivity & Thresholds")
+            text: i18n("Feel & Timing")
             Layout.fillWidth: true
             Layout.topMargin: Kirigami.Units.smallSpacing
         }
@@ -116,7 +106,7 @@ KCM.SimpleKCM {
             contentItem: ColumnLayout {
                 spacing: Kirigami.Units.largeSpacing
 
-                // Swipe threshold
+                // Swipe distance
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: Kirigami.Units.smallSpacing
@@ -125,13 +115,13 @@ KCM.SimpleKCM {
                         Layout.fillWidth: true
 
                         QQC2.Label {
-                            text: i18n("Swipe threshold")
+                            text: i18n("Swipe distance")
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                         }
 
                         QQC2.Label {
-                            text: kcm.swipeThreshold + "%"
+                            text: kcm.swipeThreshold === 100 ? i18n("Normal") : kcm.swipeThreshold + "%"
                             font.bold: true
                         }
                     }
@@ -151,7 +141,7 @@ KCM.SimpleKCM {
                     Layout.fillWidth: true
                 }
 
-                // Pinch threshold
+                // Pinch distance
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: Kirigami.Units.smallSpacing
@@ -160,13 +150,13 @@ KCM.SimpleKCM {
                         Layout.fillWidth: true
 
                         QQC2.Label {
-                            text: i18n("Pinch threshold")
+                            text: i18n("Pinch distance")
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                         }
 
                         QQC2.Label {
-                            text: kcm.pinchThreshold + "%"
+                            text: kcm.pinchThreshold === 100 ? i18n("Normal") : kcm.pinchThreshold + "%"
                             font.bold: true
                         }
                     }
@@ -186,7 +176,7 @@ KCM.SimpleKCM {
                     Layout.fillWidth: true
                 }
 
-                // Gesture debounce
+                // Repeat delay
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: Kirigami.Units.smallSpacing
@@ -195,7 +185,7 @@ KCM.SimpleKCM {
                         Layout.fillWidth: true
 
                         QQC2.Label {
-                            text: i18n("Gesture debounce")
+                            text: i18n("Repeat delay")
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                         }
@@ -220,7 +210,7 @@ KCM.SimpleKCM {
                 QQC2.Label {
                     Layout.fillWidth: true
                     Layout.preferredWidth: 0
-                    text: i18n("Lower values trigger gestures earlier (percentage of KWin's built-in 200 px swipe / 0.2 pinch scale delta). 100% uses KWin's native release trigger. Hold gestures are not exposed by KWin 6.8.4's QML API.")
+                    text: i18n("Shorter distance triggers gestures sooner. Repeat delay prevents accidental double actions.")
                     font: Kirigami.Theme.smallFont
                     opacity: 0.7
                     wrapMode: Text.WordWrap
@@ -231,7 +221,7 @@ KCM.SimpleKCM {
         // Gesture mappings section
         Kirigami.Heading {
             level: 3
-            text: i18n("Touchpad Gesture Mappings")
+            text: i18n("Gestures")
             Layout.fillWidth: true
             Layout.topMargin: Kirigami.Units.smallSpacing
         }
@@ -255,6 +245,16 @@ KCM.SimpleKCM {
                     kcm.updateGesture(idx, enabled, actionType, actionValue);
                 }
             }
+        }
+
+        QQC2.Label {
+            Layout.fillWidth: true
+            Layout.preferredWidth: 0
+            text: i18n("Saved in %1", kcm.configPath)
+            font: Kirigami.Theme.smallFont
+            opacity: 0.55
+            wrapMode: Text.WrapAnywhere
+            Layout.topMargin: Kirigami.Units.smallSpacing
         }
     }
 }
