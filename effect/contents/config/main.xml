@@ -14,14 +14,14 @@
             <default>true</default>
         </entry>
         <entry name="SwipeThreshold" type="Int">
-            <label>Swipe activation threshold percentage of KWin minimum delta (30-100)</label>
-            <default>100</default>
+            <label>Swipe activation threshold percentage of base swipe delta (30-100; lower is more sensitive)</label>
+            <default>55</default>
             <min>30</min>
             <max>100</max>
         </entry>
         <entry name="PinchThreshold" type="Int">
-            <label>Pinch activation threshold percentage of KWin minimum scale delta (30-100)</label>
-            <default>100</default>
+            <label>Pinch activation threshold percentage of base scale delta (30-100; lower is more sensitive)</label>
+            <default>60</default>
             <min>30</min>
             <max>100</max>
         </entry>
@@ -88,7 +88,7 @@
             <default>VirtualDesktop</default>
         </entry>
         <entry name="Swipe4LeftActionValue" type="String">
-            <default>Previous</default>
+            <default>Next</default>
         </entry>
 
         <!-- Four-finger swipe right -->
@@ -99,7 +99,7 @@
             <default>VirtualDesktop</default>
         </entry>
         <entry name="Swipe4RightActionValue" type="String">
-            <default>Next</default>
+            <default>Previous</default>
         </entry>
 
         <!-- Four-finger pinch in -->

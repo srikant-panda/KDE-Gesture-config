@@ -106,7 +106,7 @@ KCM.SimpleKCM {
             contentItem: ColumnLayout {
                 spacing: Kirigami.Units.largeSpacing
 
-                // Swipe distance
+                // Swipe sensitivity (higher = faster / shorter swipe)
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: Kirigami.Units.smallSpacing
@@ -115,13 +115,13 @@ KCM.SimpleKCM {
                         Layout.fillWidth: true
 
                         QQC2.Label {
-                            text: i18n("Swipe distance")
+                            text: i18n("Swipe sensitivity")
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                         }
 
                         QQC2.Label {
-                            text: kcm.swipeThreshold === 100 ? i18n("Normal") : kcm.swipeThreshold + "%"
+                            text: Math.round(((100 - kcm.swipeThreshold) / 70.0) * 100) + "%"
                             font.bold: true
                         }
                     }
@@ -129,11 +129,12 @@ KCM.SimpleKCM {
                     QQC2.Slider {
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
-                        from: 30
+                        wheelEnabled: false
+                        from: 0
                         to: 100
                         stepSize: 5
-                        value: kcm.swipeThreshold
-                        onMoved: kcm.swipeThreshold = Math.round(value)
+                        value: Math.round(((100 - kcm.swipeThreshold) / 70.0) * 100)
+                        onMoved: kcm.swipeThreshold = Math.round(100 - (value * 0.7))
                     }
                 }
 
@@ -141,7 +142,7 @@ KCM.SimpleKCM {
                     Layout.fillWidth: true
                 }
 
-                // Pinch distance
+                // Pinch sensitivity (higher = faster / smaller pinch)
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: Kirigami.Units.smallSpacing
@@ -150,13 +151,13 @@ KCM.SimpleKCM {
                         Layout.fillWidth: true
 
                         QQC2.Label {
-                            text: i18n("Pinch distance")
+                            text: i18n("Pinch sensitivity")
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                         }
 
                         QQC2.Label {
-                            text: kcm.pinchThreshold === 100 ? i18n("Normal") : kcm.pinchThreshold + "%"
+                            text: Math.round(((100 - kcm.pinchThreshold) / 70.0) * 100) + "%"
                             font.bold: true
                         }
                     }
@@ -164,11 +165,12 @@ KCM.SimpleKCM {
                     QQC2.Slider {
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
-                        from: 30
+                        wheelEnabled: false
+                        from: 0
                         to: 100
                         stepSize: 5
-                        value: kcm.pinchThreshold
-                        onMoved: kcm.pinchThreshold = Math.round(value)
+                        value: Math.round(((100 - kcm.pinchThreshold) / 70.0) * 100)
+                        onMoved: kcm.pinchThreshold = Math.round(100 - (value * 0.7))
                     }
                 }
 
@@ -199,6 +201,7 @@ KCM.SimpleKCM {
                     QQC2.Slider {
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
+                        wheelEnabled: false
                         from: 50
                         to: 1000
                         stepSize: 25
@@ -210,7 +213,7 @@ KCM.SimpleKCM {
                 QQC2.Label {
                     Layout.fillWidth: true
                     Layout.preferredWidth: 0
-                    text: i18n("Shorter distance triggers gestures sooner. Repeat delay prevents accidental double actions.")
+                    text: i18n("Higher sensitivity triggers gestures faster with less finger movement. Repeat delay prevents accidental double actions.")
                     font: Kirigami.Theme.smallFont
                     opacity: 0.7
                     wrapMode: Text.WordWrap

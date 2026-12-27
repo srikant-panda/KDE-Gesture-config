@@ -45,8 +45,8 @@ QList<GestureDefinition> buildDefinitions()
         {QStringLiteral("swipe-3-right"), QStringLiteral("Swipe3Right"), i18n("Three-finger swipe right"), i18n("3-finger Swipe"), QStringLiteral("WindowManagement"), QStringLiteral("NextWindow"), true},
         {QStringLiteral("swipe-3-up"), QStringLiteral("Swipe3Up"), i18n("Three-finger swipe up"), i18n("3-finger Swipe"), QStringLiteral("KWinEffect"), QStringLiteral("Overview"), false},
         {QStringLiteral("swipe-3-down"), QStringLiteral("Swipe3Down"), i18n("Three-finger swipe down"), i18n("3-finger Swipe"), QStringLiteral("KWinEffect"), QStringLiteral("ShowDesktop"), false},
-        {QStringLiteral("swipe-4-left"), QStringLiteral("Swipe4Left"), i18n("Four-finger swipe left"), i18n("4-finger Swipe"), QStringLiteral("VirtualDesktop"), QStringLiteral("Previous"), false},
-        {QStringLiteral("swipe-4-right"), QStringLiteral("Swipe4Right"), i18n("Four-finger swipe right"), i18n("4-finger Swipe"), QStringLiteral("VirtualDesktop"), QStringLiteral("Next"), false},
+        {QStringLiteral("swipe-4-left"), QStringLiteral("Swipe4Left"), i18n("Four-finger swipe left"), i18n("4-finger Swipe"), QStringLiteral("VirtualDesktop"), QStringLiteral("Next"), false},
+        {QStringLiteral("swipe-4-right"), QStringLiteral("Swipe4Right"), i18n("Four-finger swipe right"), i18n("4-finger Swipe"), QStringLiteral("VirtualDesktop"), QStringLiteral("Previous"), false},
         {QStringLiteral("pinch-4-in"), QStringLiteral("Pinch4In"), i18n("Four-finger pinch in"), i18n("4-finger Pinch"), QStringLiteral("WindowManagement"), QStringLiteral("Minimize"), false},
         {QStringLiteral("pinch-4-out"), QStringLiteral("Pinch4Out"), i18n("Four-finger pinch out"), i18n("4-finger Pinch"), QStringLiteral("WindowManagement"), QStringLiteral("Maximize"), false},
     };
@@ -385,8 +385,8 @@ void GesturesKcm::handleMonitorOutput()
 void GesturesKcm::rebuildStateFromDefaults()
 {
     m_pluginEnabled = true;
-    m_swipeThreshold = 100;
-    m_pinchThreshold = 100;
+    m_swipeThreshold = 55;
+    m_pinchThreshold = 60;
     m_debounceMs = 150;
     m_allowCustomCommands = false;
     m_states.clear();
@@ -403,8 +403,8 @@ void GesturesKcm::load()
     const KConfigGroup group(m_config, QString::fromLatin1(kConfigGroupName));
 
     m_pluginEnabled = group.readEntry(QStringLiteral("Enabled"), true);
-    m_swipeThreshold = std::clamp(group.readEntry(QStringLiteral("SwipeThreshold"), 100), 30, 100);
-    m_pinchThreshold = std::clamp(group.readEntry(QStringLiteral("PinchThreshold"), 100), 30, 100);
+    m_swipeThreshold = std::clamp(group.readEntry(QStringLiteral("SwipeThreshold"), 55), 30, 100);
+    m_pinchThreshold = std::clamp(group.readEntry(QStringLiteral("PinchThreshold"), 60), 30, 100);
     m_debounceMs = std::clamp(group.readEntry(QStringLiteral("DebounceMs"), 150), 50, 1000);
     m_allowCustomCommands = group.readEntry(QStringLiteral("AllowCustomCommands"), false);
 
@@ -498,8 +498,8 @@ void GesturesKcm::updateDirtyState()
         || (m_allowCustomCommands != m_savedAllowCustomCommands);
 
     bool isDefault = m_pluginEnabled
-        && (m_swipeThreshold == 100)
-        && (m_pinchThreshold == 100)
+        && (m_swipeThreshold == 55)
+        && (m_pinchThreshold == 60)
         && (m_debounceMs == 150)
         && !m_allowCustomCommands;
 

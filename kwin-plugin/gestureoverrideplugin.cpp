@@ -16,6 +16,7 @@
 #include <QDBusMessage>
 #include <QDBusPendingCall>
 #include <QDebug>
+#include <QMetaObject>
 
 #include <algorithm>
 #include <cmath>
@@ -26,9 +27,11 @@ namespace KWin
 namespace
 {
 constexpr auto kConfigGroupName = "Effect-kde-gesture-plugin";
-constexpr qreal kKWinBaseSwipeDelta = 200.0;
-constexpr qreal kKWinBasePinchScaleDelta = 0.2;
-constexpr qreal kAxisLockThreshold = 12.0;
+// Snappier base deltas than KWin's stock 200px / 0.2 so gestures feel instant
+// on laptop touchpads at default sensitivity.
+constexpr qreal kBaseSwipeDelta = 110.0;
+constexpr qreal kBasePinchScaleDelta = 0.22;
+constexpr qreal kAxisLockThreshold = 10.0;
 
 const QStringList kValidActionTypes = {
     QStringLiteral("WindowManagement"),
@@ -40,13 +43,16 @@ const QStringList kValidActionTypes = {
 
 QList<GestureRule> defaultRules()
 {
+    // Natural direction for virtual desktops (Windows 11 / macOS):
+    //   - Swipe right->left (swipe-4-left)  => Next desktop
+    //   - Swipe left->right (swipe-4-right) => Previous desktop
     return {
         {QStringLiteral("swipe-3-left"), QStringLiteral("Swipe3Left"), QStringLiteral("Three-finger swipe left"), true, QStringLiteral("WindowManagement"), QStringLiteral("PreviousWindow")},
         {QStringLiteral("swipe-3-right"), QStringLiteral("Swipe3Right"), QStringLiteral("Three-finger swipe right"), true, QStringLiteral("WindowManagement"), QStringLiteral("NextWindow")},
         {QStringLiteral("swipe-3-up"), QStringLiteral("Swipe3Up"), QStringLiteral("Three-finger swipe up"), true, QStringLiteral("KWinEffect"), QStringLiteral("Overview")},
         {QStringLiteral("swipe-3-down"), QStringLiteral("Swipe3Down"), QStringLiteral("Three-finger swipe down"), true, QStringLiteral("KWinEffect"), QStringLiteral("ShowDesktop")},
-        {QStringLiteral("swipe-4-left"), QStringLiteral("Swipe4Left"), QStringLiteral("Four-finger swipe left"), true, QStringLiteral("VirtualDesktop"), QStringLiteral("Previous")},
-        {QStringLiteral("swipe-4-right"), QStringLiteral("Swipe4Right"), QStringLiteral("Four-finger swipe right"), true, QStringLiteral("VirtualDesktop"), QStringLiteral("Next")},
+        {QStringLiteral("swipe-4-left"), QStringLiteral("Swipe4Left"), QStringLiteral("Four-finger swipe left"), true, QStringLiteral("VirtualDesktop"), QStringLiteral("Next")},
+        {QStringLiteral("swipe-4-right"), QStringLiteral("Swipe4Right"), QStringLiteral("Four-finger swipe right"), true, QStringLiteral("VirtualDesktop"), QStringLiteral("Previous")},
         {QStringLiteral("pinch-4-in"), QStringLiteral("Pinch4In"), QStringLiteral("Four-finger pinch in"), true, QStringLiteral("WindowManagement"), QStringLiteral("Minimize")},
         {QStringLiteral("pinch-4-out"), QStringLiteral("Pinch4Out"), QStringLiteral("Four-finger pinch out"), true, QStringLiteral("WindowManagement"), QStringLiteral("Maximize")},
     };
@@ -69,8 +75,8 @@ GestureOverrideFilter::GestureOverrideFilter()
                              reloadConfig();
                              qInfo() << "KDE-gesture-plugin: Override filter reloaded configuration"
                                      << "(enabled=" << m_pluginEnabled
-                                     << "swipe=" << m_swipeThresholdPercent << "%"
-                                     << "pinch=" << m_pinchThresholdPercent << "%"
+                                     << "swipeThreshold=" << m_swipeThresholdPercent << "%"
+                                     << "pinchThreshold=" << m_pinchThresholdPercent << "%"
                                      << "debounce=" << m_debounceMs << "ms)";
                          }
                      });
@@ -85,8 +91,8 @@ void GestureOverrideFilter::reloadConfig()
 
     m_pluginEnabled = group.readEntry(QStringLiteral("Enabled"), true);
     m_allowCustomCommands = group.readEntry(QStringLiteral("AllowCustomCommands"), false);
-    m_swipeThresholdPercent = std::clamp(group.readEntry(QStringLiteral("SwipeThreshold"), 100), 30, 100);
-    m_pinchThresholdPercent = std::clamp(group.readEntry(QStringLiteral("PinchThreshold"), 100), 30, 100);
+    m_swipeThresholdPercent = std::clamp(group.readEntry(QStringLiteral("SwipeThreshold"), 55), 30, 100);
+    m_pinchThresholdPercent = std::clamp(group.readEntry(QStringLiteral("PinchThreshold"), 60), 30, 100);
     m_debounceMs = std::clamp(group.readEntry(QStringLiteral("DebounceMs"), 150), 50, 1000);
 
     QHash<QString, GestureRule> next;
@@ -134,20 +140,37 @@ bool GestureOverrideFilter::hasEnabledPinchForFingers(int fingers) const
     return false;
 }
 
+bool GestureOverrideFilter::isWindowSwitcherGesture(const QString &gestureId) const
+{
+    const auto it = m_rules.constFind(gestureId);
+    if (it == m_rules.constEnd() || !it->enabled) {
+        return false;
+    }
+    return it->actionType == QLatin1String("WindowManagement")
+        && (it->actionValue == QLatin1String("NextWindow") || it->actionValue == QLatin1String("PreviousWindow"));
+}
+
 qreal GestureOverrideFilter::swipeMinDelta() const
 {
-    return kKWinBaseSwipeDelta * (static_cast<qreal>(m_swipeThresholdPercent) / 100.0);
+    return kBaseSwipeDelta * (static_cast<qreal>(m_swipeThresholdPercent) / 100.0);
+}
+
+qreal GestureOverrideFilter::swipeStepDelta() const
+{
+    return std::max<qreal>(28.0, swipeMinDelta() * 0.75);
 }
 
 qreal GestureOverrideFilter::pinchMinScaleDelta() const
 {
-    return kKWinBasePinchScaleDelta * (static_cast<qreal>(m_pinchThresholdPercent) / 100.0);
+    return kBasePinchScaleDelta * (static_cast<qreal>(m_pinchThresholdPercent) / 100.0);
 }
 
 void GestureOverrideFilter::resetSwipeState()
 {
     m_activeSwipeFingers = 0;
     m_swipeFired = false;
+    m_tabBoxSession = false;
+    m_tabBoxStepAccum = 0.0;
     m_swipeAxis = SwipeAxis::None;
     m_swipeDelta = QPointF();
 }
@@ -159,13 +182,13 @@ void GestureOverrideFilter::resetPinchState()
     m_pinchScale = 1.0;
 }
 
-QString GestureOverrideFilter::resolveSwipeGestureId(int fingers, SwipeAxis axis, const QPointF &delta) const
+QString GestureOverrideFilter::resolveSwipeGestureId(int fingers, SwipeAxis axis, qreal dx, qreal dy) const
 {
     if (axis == SwipeAxis::Horizontal) {
-        return QStringLiteral("swipe-%1-%2").arg(fingers).arg(delta.x() < 0 ? QStringLiteral("left") : QStringLiteral("right"));
+        return QStringLiteral("swipe-%1-%2").arg(fingers).arg(dx < 0 ? QStringLiteral("left") : QStringLiteral("right"));
     }
     if (axis == SwipeAxis::Vertical) {
-        return QStringLiteral("swipe-%1-%2").arg(fingers).arg(delta.y() < 0 ? QStringLiteral("up") : QStringLiteral("down"));
+        return QStringLiteral("swipe-%1-%2").arg(fingers).arg(dy < 0 ? QStringLiteral("up") : QStringLiteral("down"));
     }
     return {};
 }
@@ -179,6 +202,64 @@ QString GestureOverrideFilter::resolvePinchGestureId(int fingers, qreal scale) c
         return QStringLiteral("pinch-%1-out").arg(fingers);
     }
     return {};
+}
+
+QObject *GestureOverrideFilter::tabBoxObject() const
+{
+#if KWIN_BUILD_TABBOX
+    if (!KWin::workspace() || !KWin::workspace()->tabbox()) {
+        return nullptr;
+    }
+    return reinterpret_cast<QObject *>(KWin::workspace()->tabbox());
+#else
+    return nullptr;
+#endif
+}
+
+bool GestureOverrideFilter::beginOrStepTabBox(bool forward, const QString &label)
+{
+    QObject *tabBox = tabBoxObject();
+    if (!tabBox) {
+        return false;
+    }
+
+    const char *slotName = forward ? "slotWalkThroughWindows" : "slotWalkBackThroughWindows";
+    if (!QMetaObject::invokeMethod(tabBox, slotName, Qt::DirectConnection)) {
+        return false;
+    }
+
+    qInfo().noquote() << QStringLiteral("KDE-gesture-plugin: %1 (%2) for %3")
+                             .arg(m_tabBoxSession ? QStringLiteral("Task Switcher step") : QStringLiteral("Task Switcher opened"),
+                                  forward ? QStringLiteral("Alt+Tab") : QStringLiteral("Alt+Shift+Tab"),
+                                  label);
+    m_tabBoxSession = true;
+    return true;
+}
+
+void GestureOverrideFilter::acceptTabBox()
+{
+    QObject *tabBox = tabBoxObject();
+    if (!tabBox) {
+        return;
+    }
+    if (!QMetaObject::invokeMethod(tabBox, "accept", Qt::DirectConnection, Q_ARG(bool, true))) {
+        QMetaObject::invokeMethod(tabBox, "accept", Qt::DirectConnection);
+    }
+}
+
+void GestureOverrideFilter::closeTabBox()
+{
+    if (KWin::effects) {
+        KWin::effects->closeTabBox();
+        return;
+    }
+    QObject *tabBox = tabBoxObject();
+    if (!tabBox) {
+        return;
+    }
+    if (!QMetaObject::invokeMethod(tabBox, "close", Qt::DirectConnection, Q_ARG(bool, true))) {
+        QMetaObject::invokeMethod(tabBox, "close", Qt::DirectConnection);
+    }
 }
 
 bool GestureOverrideFilter::swipeGestureBegin(PointerSwipeGestureBeginEvent *event)
@@ -209,13 +290,50 @@ bool GestureOverrideFilter::swipeGestureUpdate(PointerSwipeGestureUpdateEvent *e
             : SwipeAxis::Vertical;
     }
 
-    if (m_swipeThresholdPercent < 100 && !m_swipeFired && m_swipeAxis != SwipeAxis::None) {
+    if (m_swipeAxis == SwipeAxis::None) {
+        return true;
+    }
+
+    // Live interactive Task Switcher (Alt+Tab / Alt+Shift+Tab):
+    // Keep stepping smoothly as the user slides 3 fingers left/right!
+    if (m_tabBoxSession && m_swipeAxis == SwipeAxis::Horizontal) {
+        m_tabBoxStepAccum += event->delta.x();
+        const qreal step = swipeStepDelta();
+        while (std::abs(m_tabBoxStepAccum) >= step) {
+            const bool movingRight = m_tabBoxStepAccum > 0;
+            const QString id = QStringLiteral("swipe-%1-%2").arg(m_activeSwipeFingers).arg(movingRight ? QStringLiteral("right") : QStringLiteral("left"));
+            const auto it = m_rules.constFind(id);
+            bool forward = movingRight;
+            QString label = movingRight ? QStringLiteral("Three-finger swipe right") : QStringLiteral("Three-finger swipe left");
+            if (it != m_rules.constEnd()) {
+                forward = (it->actionValue != QLatin1String("PreviousWindow"));
+                label = it->label;
+            }
+            beginOrStepTabBox(forward, label);
+            m_tabBoxStepAccum += movingRight ? -step : step;
+        }
+        return true;
+    }
+
+    // Trigger immediately on update once threshold is reached (snappy Windows 11 feel)
+    if (!m_swipeFired) {
         const qreal travel = (m_swipeAxis == SwipeAxis::Horizontal)
             ? std::abs(m_swipeDelta.x())
             : std::abs(m_swipeDelta.y());
         if (travel >= swipeMinDelta()) {
-            const QString id = resolveSwipeGestureId(m_activeSwipeFingers, m_swipeAxis, m_swipeDelta);
+            const QString id = resolveSwipeGestureId(m_activeSwipeFingers, m_swipeAxis, m_swipeDelta.x(), m_swipeDelta.y());
             if (!id.isEmpty()) {
+                if (m_swipeAxis == SwipeAxis::Horizontal && isWindowSwitcherGesture(id) && !isOverviewActive()) {
+                    const auto it = m_rules.constFind(id);
+                    const bool forward = (it != m_rules.constEnd() && it->actionValue == QLatin1String("NextWindow"));
+                    const QString label = (it != m_rules.constEnd()) ? it->label : id;
+                    if (beginOrStepTabBox(forward, label)) {
+                        qInfo().noquote() << QStringLiteral("KDE-gesture-plugin: %1 detected").arg(label);
+                        m_swipeFired = true;
+                        m_tabBoxStepAccum = 0.0;
+                        return true;
+                    }
+                }
                 m_swipeFired = true;
                 dispatchGesture(id);
             }
@@ -231,12 +349,20 @@ bool GestureOverrideFilter::swipeGestureEnd(PointerSwipeGestureEndEvent *)
         return false;
     }
 
+    if (m_tabBoxSession) {
+        // Release fingers => accept highlighted window and close Task Switcher!
+        acceptTabBox();
+        resetSwipeState();
+        return true;
+    }
+
     if (!m_swipeFired && m_swipeAxis != SwipeAxis::None) {
         const qreal travel = (m_swipeAxis == SwipeAxis::Horizontal)
             ? std::abs(m_swipeDelta.x())
             : std::abs(m_swipeDelta.y());
-        if (travel >= swipeMinDelta()) {
-            const QString id = resolveSwipeGestureId(m_activeSwipeFingers, m_swipeAxis, m_swipeDelta);
+        // Slightly forgiving release threshold for fast flicks
+        if (travel >= swipeMinDelta() * 0.7) {
+            const QString id = resolveSwipeGestureId(m_activeSwipeFingers, m_swipeAxis, m_swipeDelta.x(), m_swipeDelta.y());
             if (!id.isEmpty()) {
                 dispatchGesture(id);
             }
@@ -251,6 +377,10 @@ bool GestureOverrideFilter::swipeGestureCancelled(PointerSwipeGestureCancelEvent
 {
     if (m_activeSwipeFingers == 0) {
         return false;
+    }
+
+    if (m_tabBoxSession) {
+        closeTabBox();
     }
 
     resetSwipeState();
@@ -279,13 +409,11 @@ bool GestureOverrideFilter::pinchGestureUpdate(PointerPinchGestureUpdateEvent *e
 
     m_pinchScale = event->scale;
 
-    if (m_pinchThresholdPercent < 100 && !m_pinchFired) {
-        if (std::abs(m_pinchScale - 1.0) >= pinchMinScaleDelta()) {
-            const QString id = resolvePinchGestureId(m_activePinchFingers, m_pinchScale);
-            if (!id.isEmpty()) {
-                m_pinchFired = true;
-                dispatchGesture(id);
-            }
+    if (!m_pinchFired && std::abs(m_pinchScale - 1.0) >= pinchMinScaleDelta()) {
+        const QString id = resolvePinchGestureId(m_activePinchFingers, m_pinchScale);
+        if (!id.isEmpty()) {
+            m_pinchFired = true;
+            dispatchGesture(id);
         }
     }
 
@@ -298,7 +426,7 @@ bool GestureOverrideFilter::pinchGestureEnd(PointerPinchGestureEndEvent *)
         return false;
     }
 
-    if (!m_pinchFired && std::abs(m_pinchScale - 1.0) >= pinchMinScaleDelta()) {
+    if (!m_pinchFired && std::abs(m_pinchScale - 1.0) >= pinchMinScaleDelta() * 0.7) {
         const QString id = resolvePinchGestureId(m_activePinchFingers, m_pinchScale);
         if (!id.isEmpty()) {
             dispatchGesture(id);
@@ -365,7 +493,6 @@ void GestureOverrideFilter::executeRule(const GestureRule &rule)
 
     if (rule.actionType == QLatin1String("KWinEffect")) {
         if (rule.actionValue == QLatin1String("Overview")) {
-            // Windows 11 behavior: swipe up opens Overview if closed; stays open if already open.
             if (!inOverview) {
                 if (showingDesktop && KWin::workspace()) {
                     KWin::workspace()->setShowingDesktop(false, true);
@@ -375,10 +502,6 @@ void GestureOverrideFilter::executeRule(const GestureRule &rule)
             return;
         }
         if (rule.actionValue == QLatin1String("ShowDesktop")) {
-            // Windows 11 behavior:
-            //   - From Overview: close Overview and return to normal desktop!
-            //   - From Show Desktop: restore windows back to normal!
-            //   - From normal desktop: show desktop!
             if (inOverview) {
                 invokeKWinShortcut(QStringLiteral("Overview"));
             } else if (KWin::workspace()) {

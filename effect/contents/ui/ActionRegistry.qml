@@ -64,14 +64,14 @@ QtObject {
             configPrefix: "Swipe4Left",
             enabled: true,
             actionType: "VirtualDesktop",
-            actionValue: "Previous"
+            actionValue: "Next"
         },
         {
             gestureId: "swipe-4-right",
             configPrefix: "Swipe4Right",
             enabled: true,
             actionType: "VirtualDesktop",
-            actionValue: "Next"
+            actionValue: "Previous"
         },
         {
             gestureId: "pinch-4-in",
@@ -167,8 +167,8 @@ QtObject {
         const map = _buildDefaultLookup();
         let globalEnabled = true;
         let commandsAllowed = false;
-        let nextSwipeThreshold = 1.0;
-        let nextPinchThreshold = 1.0;
+        let nextSwipeThreshold = 0.55;
+        let nextPinchThreshold = 0.60;
         let nextDebounceMs = 150;
 
         if (config) {
@@ -181,8 +181,8 @@ QtObject {
 
             globalEnabled = _readBool("Enabled", true);
             commandsAllowed = _readBool("AllowCustomCommands", false);
-            nextSwipeThreshold = _readClampedInt("SwipeThreshold", 100, 30, 100) / 100.0;
-            nextPinchThreshold = _readClampedInt("PinchThreshold", 100, 30, 100) / 100.0;
+            nextSwipeThreshold = _readClampedInt("SwipeThreshold", 55, 30, 100) / 100.0;
+            nextPinchThreshold = _readClampedInt("PinchThreshold", 60, 30, 100) / 100.0;
             nextDebounceMs = _readClampedInt("DebounceMs", 150, 50, 1000);
 
             // 1. Read structured per-gesture KConfigXT entries

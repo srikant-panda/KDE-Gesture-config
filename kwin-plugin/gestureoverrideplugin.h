@@ -19,6 +19,8 @@
 
 #include <memory>
 
+class QObject;
+
 namespace KWin
 {
 
@@ -59,12 +61,20 @@ private:
 
     bool hasEnabledSwipeForFingers(int fingers) const;
     bool hasEnabledPinchForFingers(int fingers) const;
-    QString resolveSwipeGestureId(int fingers, SwipeAxis axis, const QPointF &delta) const;
+    bool isWindowSwitcherGesture(const QString &gestureId) const;
+    QString resolveSwipeGestureId(int fingers, SwipeAxis axis, qreal dx, qreal dy) const;
     QString resolvePinchGestureId(int fingers, qreal scale) const;
     qreal swipeMinDelta() const;
+    qreal swipeStepDelta() const;
     qreal pinchMinScaleDelta() const;
     void resetSwipeState();
     void resetPinchState();
+
+    // Live interactive Task Switcher (Alt+Tab / Alt+Shift+Tab) helpers
+    QObject *tabBoxObject() const;
+    bool beginOrStepTabBox(bool forward, const QString &label);
+    void acceptTabBox();
+    void closeTabBox();
 
     void dispatchGesture(const QString &gestureId);
     void executeRule(const GestureRule &rule);
@@ -79,14 +89,16 @@ private:
 
     bool m_pluginEnabled = true;
     bool m_allowCustomCommands = false;
-    int m_swipeThresholdPercent = 100;
-    int m_pinchThresholdPercent = 100;
+    int m_swipeThresholdPercent = 55;
+    int m_pinchThresholdPercent = 60;
     int m_debounceMs = 150;
     QHash<QString, GestureRule> m_rules;
 
     // Active swipe tracking
     int m_activeSwipeFingers = 0;
     bool m_swipeFired = false;
+    bool m_tabBoxSession = false;
+    qreal m_tabBoxStepAccum = 0.0;
     SwipeAxis m_swipeAxis = SwipeAxis::None;
     QPointF m_swipeDelta;
 
