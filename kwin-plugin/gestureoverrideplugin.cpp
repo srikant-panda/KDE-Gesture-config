@@ -38,6 +38,8 @@ public:
     void setMode(TabBoxMode mode);
     void reset(bool partial_reset = false);
     void nextPrev(bool next = true);
+    QList<Window *> currentClientList();
+    Window *currentClient();
     void show();
     void accept(bool closeTabBox = true);
     void close(bool abort = false);
@@ -476,6 +478,15 @@ bool GestureOverrideFilter::beginOrStepTabBox(bool forward, const QString &label
         qInfo().noquote() << QStringLiteral("KDE-gesture-plugin: Task Switcher shown (%1) for %2")
                                  .arg(forward ? QStringLiteral("Alt+Tab") : QStringLiteral("Alt+Shift+Tab"), label);
     } else {
+        const QList<Window *> clients = tabBox->currentClientList();
+        Window *current = tabBox->currentClient();
+        const qsizetype idx = current ? clients.indexOf(current) : -1;
+        if (!clients.isEmpty() && idx >= 0) {
+            if ((forward && idx >= clients.size() - 1) || (!forward && idx <= 0)) {
+                // Stop at first/last window instead of wrapping around during a gesture.
+                return true;
+            }
+        }
         tabBox->nextPrev(forward);
         qInfo().noquote() << QStringLiteral("KDE-gesture-plugin: Task Switcher step (%1) for %2")
                                  .arg(forward ? QStringLiteral("Alt+Tab") : QStringLiteral("Alt+Shift+Tab"), label);
