@@ -23,7 +23,7 @@ Kirigami.AbstractCard {
     readonly property bool controlsActive: card.engineEnabled && enabledSwitch.checked
     readonly property bool isWide: card.width >= Kirigami.Units.gridUnit * 24
     readonly property string currentType: actionTypes[actionTypeCombo.currentIndex] || "WindowManagement"
-    readonly property bool valueEditable: currentType === "Command" || currentType === "Shortcut"
+    readonly property bool valueEditable: currentType === "Command"
     readonly property string commandError: currentType === "Command" && actionValueCombo.editText.trim().length > 0
         ? kcm.validateCommand(actionValueCombo.editText)
         : ""
@@ -56,6 +56,9 @@ Kirigami.AbstractCard {
         actionTypeCombo.currentIndex = typeIdx;
         presetValues = kcm.actionValuesForGesture(gestureData.gestureId, gestureData.actionType);
         const targetValue = gestureData.actionValue || "";
+        if (!card.valueEditable && targetValue.length > 0 && presetValues.indexOf(targetValue) === -1) {
+            presetValues = [targetValue].concat(presetValues);
+        }
         const valIdx = presetValues.indexOf(targetValue);
         if (valIdx >= 0) {
             actionValueCombo.currentIndex = valIdx;
@@ -73,7 +76,7 @@ Kirigami.AbstractCard {
             return;
         }
         const selectedType = actionTypes[actionTypeCombo.currentIndex] || "WindowManagement";
-        const selectedValue = (selectedType === "Command" || selectedType === "Shortcut")
+        const selectedValue = (selectedType === "Command")
             ? actionValueCombo.editText.trim()
             : (actionValueCombo.currentText || "").trim();
         card.gestureModified(card.gestureData.gestureId, enabledSwitch.checked, selectedType, selectedValue);
