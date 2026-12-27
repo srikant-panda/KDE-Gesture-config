@@ -36,6 +36,9 @@ find_package(KF6 ${KF6_MIN_VERSION} REQUIRED COMPONENTS
 # Declarative KWin effect package -> ${KDE_INSTALL_DATADIR}/kwin/effects/kde-gesture-plugin
 kpackage_install_package(effect kde-gesture-plugin effects kwin)
 
+# Windows-style Centered Thumbnail Grid Task Switcher -> ${KDE_INSTALL_DATADIR}/kwin/tabbox/centered_thumbnail_grid
+install(DIRECTORY tabbox/centered_thumbnail_grid DESTINATION ${KDE_INSTALL_DATADIR}/kwin/tabbox)
+
 # Standalone Kirigami KCM -> ${KDE_INSTALL_PLUGINDIR}/plasma/kcms/systemsettings/
 # (Links only Qt 6 and KF6; no libkwin dependency.)
 add_subdirectory(kcm)

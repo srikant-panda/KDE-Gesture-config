@@ -669,15 +669,27 @@ void GestureOverrideFilter::stepTabBox2D(int dCol, int dRow, const QString &labe
         if (col > 0) {
             nextIdx = idx - 1;
         }
-    } else if (dRow > 0) {
-        if (idx + cols < count) {
-            nextIdx = idx + cols;
-        } else if (row + 1 < rows) {
-            nextIdx = count - 1;
-        }
-    } else if (dRow < 0) {
-        if (row > 0) {
-            nextIdx = idx - cols;
+    } else if (dRow != 0) {
+        const int targetRow = row + (dRow > 0 ? 1 : -1);
+        if (targetRow >= 0 && targetRow < rows) {
+            const int start = targetRow * cols;
+            const int end = std::min(count, start + cols);
+            const bool centeredRow = (m_tabBoxLayoutName == QLatin1String("centered_thumbnail_grid"));
+            const int curItems = std::min(cols, count - row * cols);
+            const qreal curOffset = centeredRow ? (cols - curItems) * 0.5 : 0.0;
+            const qreal targetOffset = centeredRow ? (cols - (end - start)) * 0.5 : 0.0;
+            const qreal curCenter = curOffset + col + 0.5;
+
+            int bestIdx = start;
+            qreal bestDist = std::abs((targetOffset + 0.5) - curCenter);
+            for (int i = start + 1; i < end; ++i) {
+                const qreal dist = std::abs((targetOffset + (i - start) + 0.5) - curCenter);
+                if (dist < bestDist) {
+                    bestDist = dist;
+                    bestIdx = i;
+                }
+            }
+            nextIdx = bestIdx;
         }
     }
 

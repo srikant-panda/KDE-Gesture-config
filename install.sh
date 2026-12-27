@@ -526,6 +526,7 @@ do_install() {
 
 ${C_GREEN}${C_BOLD}[KDE-gesture-plugin] Installation complete!${C_RESET}
   Effect:          ${INSTALL_PREFIX}/share/kwin/effects/${EFFECT_ID}/
+  Task Switcher:   ${INSTALL_PREFIX}/share/kwin/tabbox/centered_thumbnail_grid/
   KCM:             ${found_kcm:-not found}
   Desktop entry:   ${INSTALL_PREFIX}/share/applications/kcm_kde_gesture_plugin.desktop
   Command runner:  ${INSTALL_PREFIX}/bin/kde-gesture-command-runner
@@ -568,7 +569,8 @@ do_uninstall() {
         kpackagetool6 --type KWin/Effect --remove "$EFFECT_ID" >/dev/null 2>&1 || true
     fi
 
-    rm -rf "${INSTALL_PREFIX}/share/kwin/effects/${EFFECT_ID}"
+    rm -rf "${INSTALL_PREFIX}/share/kwin/effects/${EFFECT_ID}" \
+           "${INSTALL_PREFIX}/share/kwin/tabbox/centered_thumbnail_grid"
     rm -f "${INSTALL_PREFIX}/share/applications/kcm_kde_gesture_plugin.desktop" \
           "${INSTALL_PREFIX}/bin/kde-gesture-command-runner" \
           "${INSTALL_PREFIX}/share/dbus-1/services/org.kde.gestureplugin.CommandRunner.service"

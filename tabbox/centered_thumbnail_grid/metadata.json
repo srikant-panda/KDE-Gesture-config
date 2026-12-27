@@ -1,0 +1,17 @@
+{
+    "KPackageStructure": "KWin/WindowSwitcher",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Srikant Panda"
+            }
+        ],
+        "Description": "A Windows-style thumbnail grid window switcher that centers incomplete last rows",
+        "Icon": "preferences-system-windows-switcher-thumbnail-grid",
+        "Id": "centered_thumbnail_grid",
+        "License": "GPL-2.0-or-later",
+        "Name": "Centered Thumbnail Grid (Windows-style)",
+        "Version": "1.0.0"
+    },
+    "X-Plasma-API": "declarativeappletscript"
+}
