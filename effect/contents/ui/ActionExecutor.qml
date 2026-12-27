@@ -72,7 +72,16 @@ Item {
 
         const action = registry.getAction(gestureId);
         if (!action) {
-            console.warn("KDE-gesture-plugin: No action mapped for gesture:", gestureId, "(" + gestureLabel + ")");
+            if (!registry.pluginEnabled) {
+                console.info("KDE-gesture-plugin: Plugin execution disabled by configuration; ignoring", gestureLabel);
+            } else {
+                console.warn("KDE-gesture-plugin: No action mapped for gesture:", gestureId, "(" + gestureLabel + ")");
+            }
+            return;
+        }
+
+        if (action.enabled === false) {
+            console.info("KDE-gesture-plugin: Gesture", gestureId, "is disabled by configuration; ignoring", gestureLabel);
             return;
         }
 

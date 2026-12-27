@@ -2,7 +2,7 @@
 
 - **Project:** KDE-gesture-plugin
 - **Developer:** Srikant Panda
-- **Current Status:** Phase 3 (Action Registry & Executor, `v0.3.0`) implemented and verified in isolated KWin `6.8.4` virtual session; awaiting manual live action verification and approval for Phase 4 (KConfig persistence / Settings KCM).
+- **Current Status:** Phase 4 (Persistent KConfig/KConfigXT configuration engine, `v0.4.0`) implemented and verified for dynamic live reload in isolated KWin `6.8.4` virtual session; awaiting approval for Phase 5 (Kirigami Settings KCM).
 
 ---
 
@@ -51,8 +51,19 @@
 
 ---
 
-## Next Phase — KConfig Persistence & Native Kirigami KCM
-**Goal:** Deliver a polished, standalone KDE System Settings UI with zero `libkwin` coupling.
+## Phase 4 — Persistent KConfig Configuration Engine *(Implemented — verified in virtual KWin)*
+**Goal:** Replace hardcoded gesture-to-action mappings with persistent native KDE KConfig storage and live dynamic reload without restarting KWin.
+
+- Added `effect/contents/config/main.xml` (KConfigXT schema for `~/.config/kwinrc` group `[Effect-kde-gesture-plugin]`), defining `SchemaVersion`, `Enabled`, per-gesture `<Prefix>Enabled` / `<Prefix>ActionType` / `<Prefix>ActionValue` for all 8 gestures, and optional `CustomMappings` JSON override array.
+- Updated `effect/contents/ui/ActionRegistry.qml` to bind `effect.configuration` (`KConfigPropertyMap`), validate every key safely, and fall back to Phase 3 defaults on missing/invalid entries or malformed JSON.
+- Updated `effect/contents/ui/ActionExecutor.qml` to skip disabled gestures and global-disabled state cleanly (all Phase 3 execution logic preserved).
+- Updated `effect/contents/ui/main.qml` to bind `config: effect.configuration` and call `actionRegistry.reloadFromConfig()` inside `onConfigurationChanged`.
+- Bumped version to `0.4.0` in `effect/metadata.json` and `CMakeLists.txt`.
+- Verified 5/5 scenarios in isolated `dbus-run-session -- kwin_wayland --virtual`: missing config defaults (`8/8`), live disable (`7/8`), invalid `actionType` fallback, malformed `CustomMappings` JSON fallback, and global disable (`global=false`).
+
+---
+
+## Phase 5 — Native Kirigami System Settings Module (KCM)
 
 - Set up root `CMakeLists.txt` using ECM, Qt 6, and KF6 (`KCMUtils`, `KConfig`, `KCoreAddons`, `KI18n`, `Kirigami`).
 - Implement `kcm/` (`KQuickConfigModule` / `KQuickManagedConfigModule`):

@@ -14,17 +14,27 @@ KWinComponents.SceneEffect {
     property bool verboseCancelLogs: false
 
     Component.onCompleted: {
-        console.info("KDE-gesture-plugin: Plugin loaded v0.3.0 ("
+        actionRegistry.reloadFromConfig();
+        console.info("KDE-gesture-plugin: Plugin loaded v0.4.0 ("
                      + recognizers.registeredCount + " gesture recognizers, "
-                     + actionRegistry.mappingCount + " action mappings)");
+                     + actionRegistry.enabledCount + "/" + actionRegistry.mappingCount
+                     + " actions enabled, global=" + actionRegistry.pluginEnabled + ")");
     }
 
     Component.onDestruction: {
         console.info("KDE-gesture-plugin: Plugin unloaded");
     }
 
+    onConfigurationChanged: {
+        actionRegistry.reloadFromConfig();
+        console.info("KDE-gesture-plugin: Configuration reloaded ("
+                     + actionRegistry.enabledCount + "/" + actionRegistry.mappingCount
+                     + " actions enabled, global=" + actionRegistry.pluginEnabled + ")");
+    }
+
     ActionRegistry {
         id: actionRegistry
+        config: effect.configuration
     }
 
     ActionExecutor {

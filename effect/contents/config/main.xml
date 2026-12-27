@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+                          http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+    <kcfgfile name=""/>
+    <group name="">
+        <entry name="SchemaVersion" type="Int">
+            <label>Configuration schema version</label>
+            <default>1</default>
+        </entry>
+        <entry name="Enabled" type="Bool">
+            <label>Enable gesture action execution</label>
+            <default>true</default>
+        </entry>
+
+        <!-- Three-finger swipe left -->
+        <entry name="Swipe3LeftEnabled" type="Bool">
+            <default>true</default>
+        </entry>
+        <entry name="Swipe3LeftActionType" type="String">
+            <default>WindowManagement</default>
+        </entry>
+        <entry name="Swipe3LeftActionValue" type="String">
+            <default>PreviousWindow</default>
+        </entry>
+
+        <!-- Three-finger swipe right -->
+        <entry name="Swipe3RightEnabled" type="Bool">
+            <default>true</default>
+        </entry>
+        <entry name="Swipe3RightActionType" type="String">
+            <default>WindowManagement</default>
+        </entry>
+        <entry name="Swipe3RightActionValue" type="String">
+            <default>NextWindow</default>
+        </entry>
+
+        <!-- Three-finger swipe up -->
+        <entry name="Swipe3UpEnabled" type="Bool">
+            <default>true</default>
+        </entry>
+        <entry name="Swipe3UpActionType" type="String">
+            <default>KWinEffect</default>
+        </entry>
+        <entry name="Swipe3UpActionValue" type="String">
+            <default>Overview</default>
+        </entry>
+
+        <!-- Three-finger swipe down -->
+        <entry name="Swipe3DownEnabled" type="Bool">
+            <default>true</default>
+        </entry>
+        <entry name="Swipe3DownActionType" type="String">
+            <default>KWinEffect</default>
+        </entry>
+        <entry name="Swipe3DownActionValue" type="String">
+            <default>ShowDesktop</default>
+        </entry>
+
+        <!-- Four-finger swipe left -->
+        <entry name="Swipe4LeftEnabled" type="Bool">
+            <default>true</default>
+        </entry>
+        <entry name="Swipe4LeftActionType" type="String">
+            <default>VirtualDesktop</default>
+        </entry>
+        <entry name="Swipe4LeftActionValue" type="String">
+            <default>Previous</default>
+        </entry>
+
+        <!-- Four-finger swipe right -->
+        <entry name="Swipe4RightEnabled" type="Bool">
+            <default>true</default>
+        </entry>
+        <entry name="Swipe4RightActionType" type="String">
+            <default>VirtualDesktop</default>
+        </entry>
+        <entry name="Swipe4RightActionValue" type="String">
+            <default>Next</default>
+        </entry>
+
+        <!-- Four-finger pinch in -->
+        <entry name="Pinch4InEnabled" type="Bool">
+            <default>true</default>
+        </entry>
+        <entry name="Pinch4InActionType" type="String">
+            <default>WindowManagement</default>
+        </entry>
+        <entry name="Pinch4InActionValue" type="String">
+            <default>Minimize</default>
+        </entry>
+
+        <!-- Four-finger pinch out -->
+        <entry name="Pinch4OutEnabled" type="Bool">
+            <default>true</default>
+        </entry>
+        <entry name="Pinch4OutActionType" type="String">
+            <default>WindowManagement</default>
+        </entry>
+        <entry name="Pinch4OutActionValue" type="String">
+            <default>Maximize</default>
+        </entry>
+
+        <!-- Optional JSON override array for future KCM / dynamic extensibility -->
+        <entry name="CustomMappings" type="String">
+            <label>Optional JSON array overriding gesture mappings</label>
+            <default></default>
+        </entry>
+    </group>
+</kcfg>

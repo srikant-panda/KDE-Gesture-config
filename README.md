@@ -9,7 +9,7 @@ An independent, native KWin gesture customization plugin for **KDE Plasma 6 (Way
 - **Languages:** QML and C++
 - **UI framework:** Qt 6 and Kirigami
 - **Build system:** CMake and Extra CMake Modules (ECM)
-- **Status:** Phase 3 complete (Action Registry & async D-Bus Action Executor v0.3.0 implemented and verified in isolated KWin `6.8.4` virtual session)
+- **Status:** Phase 4 complete (Persistent KConfig/KConfigXT configuration engine `v0.4.0` with dynamic live reload verified in isolated KWin `6.8.4` virtual session)
 
 ## Project Objective
 
@@ -59,20 +59,30 @@ See [docs/architecture.md](docs/architecture.md) for full details and trade-offs
 - [docs/requirements.md](docs/requirements.md) — Functional, non-functional, configuration, UI, compatibility, and safety requirements.
 - [docs/development-roadmap.md](docs/development-roadmap.md) — Phased implementation roadmap with entry/exit criteria and verification checkpoints.
 
-## Build, Install & Usage (Phase 3 — v0.3.0)
+## Build, Install & Usage (Phase 4 — v0.4.0)
 
-Phase 3 wires the Phase 2 eight-gesture recognition engine (`GestureRecognizerSet.qml`) to a structured `ActionRegistry.qml` and safe asynchronous `ActionExecutor.qml` using native KWin/Plasma D-Bus interfaces (no raw input simulation, no shell execution, no KCM yet).
+Phase 4 replaces the hardcoded QML action table with persistent native KDE **KConfig / KConfigXT** storage (`effect/contents/config/main.xml` bound via KWin's `KConfigPropertyMap`) and live dynamic reloading via `org.kde.kwin.Effects.reconfigureEffect` — no KWin restart required when changing settings.
 
-| Gesture ID | Gesture | Action Type | Action Value | Invoked Target |
-|------------|---------|-------------|--------------|----------------|
-| `swipe-3-left` | 3-finger swipe left | `WindowManagement` | `PreviousWindow` | `org.kde.kglobalaccel` → `Walk Through Windows (Reverse)` |
-| `swipe-3-right` | 3-finger swipe right | `WindowManagement` | `NextWindow` | `org.kde.kglobalaccel` → `Walk Through Windows` |
-| `swipe-3-up` | 3-finger swipe up | `KWinEffect` | `Overview` | `org.kde.kglobalaccel` → `Overview` |
-| `swipe-3-down` | 3-finger swipe down | `KWinEffect` | `ShowDesktop` | `org.kde.kglobalaccel` → `Show Desktop` |
-| `swipe-4-left` | 4-finger swipe left | `VirtualDesktop` | `Previous` | `org.kde.kglobalaccel` → `Switch to Previous Desktop` |
-| `swipe-4-right` | 4-finger swipe right | `VirtualDesktop` | `Next` | `org.kde.kglobalaccel` → `Switch to Next Desktop` |
-| `pinch-4-in` | 4-finger pinch in | `WindowManagement` | `Minimize` | `org.kde.kglobalaccel` → `Window Minimize` |
-| `pinch-4-out` | 4-finger pinch out | `WindowManagement` | `Maximize` | `org.kde.kglobalaccel` → `Window Maximize` |
+### Configuration File & Schema
+
+- **File:** `~/.config/kwinrc`
+- **Group:** `[Effect-kde-gesture-plugin]`
+- **Global keys:**
+  - `SchemaVersion` (`Int`, default `1`)
+  - `Enabled` (`Bool`, default `true`)
+  - `CustomMappings` (`String`, optional JSON array override for future KCM/extensibility)
+- **Per-gesture keys** (each gesture has `<Prefix>Enabled`, `<Prefix>ActionType`, `<Prefix>ActionValue`):
+
+| Gesture ID | Config Prefix | Default `Enabled` | Default `ActionType` | Default `ActionValue` | Invoked Target |
+|------------|---------------|-------------------|----------------------|-----------------------|----------------|
+| `swipe-3-left` | `Swipe3Left` | `true` | `WindowManagement` | `PreviousWindow` | `Walk Through Windows (Reverse)` |
+| `swipe-3-right` | `Swipe3Right` | `true` | `WindowManagement` | `NextWindow` | `Walk Through Windows` |
+| `swipe-3-up` | `Swipe3Up` | `true` | `KWinEffect` | `Overview` | `Overview` |
+| `swipe-3-down` | `Swipe3Down` | `true` | `KWinEffect` | `ShowDesktop` | `Show Desktop` |
+| `swipe-4-left` | `Swipe4Left` | `true` | `VirtualDesktop` | `Previous` | `Switch to Previous Desktop` |
+| `swipe-4-right` | `Swipe4Right` | `true` | `VirtualDesktop` | `Next` | `Switch to Next Desktop` |
+| `pinch-4-in` | `Pinch4In` | `true` | `WindowManagement` | `Minimize` | `Window Minimize` |
+| `pinch-4-out` | `Pinch4Out` | `true` | `WindowManagement` | `Maximize` | `Window Maximize` |
 
 ### Build & User-Local Installation (No Root)
 
@@ -94,12 +104,12 @@ Verify KPackage discovery:
 kpackagetool6 --type KWin/Effect --list
 ```
 
-### Mandatory QML Cache-Clearing & Reload Procedure
+### Mandatory QML Cache-Clearing & Upgrade Procedure
 
-KWin caches compiled QML both **on disk** (`~/.cache/kwin/qmlcache/`) and **in RAM** inside the running `kwin_wayland` process (`QQmlEngine` component cache). After updating to `v0.3.0`:
+KWin caches compiled QML both **on disk** (`~/.cache/kwin/qmlcache/`) and **in RAM** inside the running `kwin_wayland` process (`QQmlEngine` component cache). When upgrading code to `v0.4.0`:
 
 ```bash
-# 1. Confirm installed metadata version is 0.3.0
+# 1. Confirm installed metadata version is 0.4.0
 grep '"Version"' ~/.local/share/kwin/effects/kde-gesture-plugin/metadata.json
 
 # 2. Unload the effect if currently loaded
@@ -108,30 +118,43 @@ qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect kde-gesture-plugi
 # 3. Clear KWin's on-disk QML bytecode cache
 rm -rf ~/.cache/kwin/qmlcache/*
 
-# 4. Log out of KDE Plasma and log back in (required to clear KWin's in-memory QML cache)
+# 4. Log out of KDE Plasma and log back in (required once to load new QML into memory)
 ```
 
-After logging back in:
+After logging back in, load and verify:
 
 ```bash
-# 5. Load the effect transiently (or enable persistently below)
 qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect kde-gesture-plugin
-
-# 6. Verify version 0.3.0 loaded and watch executions live
 journalctl --user -u plasma-kwin_wayland -f | grep "KDE-gesture-plugin"
 ```
 
 Expected load line:
 
 ```text
-KDE-gesture-plugin: Plugin loaded v0.3.0 (8 gesture recognizers, 8 action mappings)
+KDE-gesture-plugin: Plugin loaded v0.4.0 (8 gesture recognizers, 8/8 actions enabled, global=true)
 ```
 
-Expected log lines when performing a gesture (e.g., 3-finger swipe up):
+### Live Configuration Reload (No Restart Required)
 
-```text
-KDE-gesture-plugin: Three-finger swipe up detected
-KDE-gesture-plugin: Executing KWinEffect (Overview) for Three-finger swipe up
+Once `v0.4.0` is loaded, config changes apply immediately via `reconfigureEffect`:
+
+```bash
+# Disable a single gesture
+kwriteconfig6 --file kwinrc --group Effect-kde-gesture-plugin --key Pinch4InEnabled false
+qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.reconfigureEffect kde-gesture-plugin
+
+# Re-enable it
+kwriteconfig6 --file kwinrc --group Effect-kde-gesture-plugin --key Pinch4InEnabled true
+qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.reconfigureEffect kde-gesture-plugin
+
+# Remap a gesture (example: map 4-finger pinch out to Overview)
+kwriteconfig6 --file kwinrc --group Effect-kde-gesture-plugin --key Pinch4OutActionType KWinEffect
+kwriteconfig6 --file kwinrc --group Effect-kde-gesture-plugin --key Pinch4OutActionValue Overview
+qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.reconfigureEffect kde-gesture-plugin
+
+# Temporarily pause all gesture actions without unloading
+kwriteconfig6 --file kwinrc --group Effect-kde-gesture-plugin --key Enabled false
+qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.reconfigureEffect kde-gesture-plugin
 ```
 
 **Persistent enable / disable (updates `~/.config/kwinrc` `[Plugins]`):**
