@@ -67,6 +67,7 @@ private:
     bool isContinuousSystemGesture(const QString &gestureId) const;
     QString resolveSwipeGestureId(int fingers, SwipeAxis axis, qreal dx, qreal dy) const;
     QString resolvePinchGestureId(int fingers, qreal scale) const;
+    static QString debounceGroupFor(const QString &gestureId);
     qreal swipeMinDelta() const;
     qreal taskSwitcherMinDelta() const;
     qreal swipeStepDelta() const;

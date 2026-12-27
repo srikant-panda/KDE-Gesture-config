@@ -453,6 +453,26 @@ QString GestureOverrideFilter::resolvePinchGestureId(int fingers, qreal scale) c
     return {};
 }
 
+QString GestureOverrideFilter::debounceGroupFor(const QString &gestureId)
+{
+    if (gestureId == QLatin1String("swipe-3-left") || gestureId == QLatin1String("swipe-3-right")) {
+        return QStringLiteral("swipe-3-h");
+    }
+    if (gestureId == QLatin1String("swipe-3-up") || gestureId == QLatin1String("swipe-3-down")) {
+        return QStringLiteral("swipe-3-v");
+    }
+    if (gestureId == QLatin1String("swipe-4-left") || gestureId == QLatin1String("swipe-4-right")) {
+        return QStringLiteral("swipe-4-h");
+    }
+    if (gestureId == QLatin1String("swipe-4-up") || gestureId == QLatin1String("swipe-4-down")) {
+        return QStringLiteral("swipe-4-v");
+    }
+    if (gestureId == QLatin1String("pinch-4-in") || gestureId == QLatin1String("pinch-4-out")) {
+        return QStringLiteral("pinch-4");
+    }
+    return gestureId;
+}
+
 QObject *GestureOverrideFilter::tabBoxObject() const
 {
 #if KWIN_BUILD_TABBOX
@@ -768,12 +788,13 @@ void GestureOverrideFilter::dispatchGesture(const QString &gestureId)
         return;
     }
 
+    const QString groupKey = debounceGroupFor(gestureId);
     const qint64 now = m_clock.elapsed();
-    const qint64 last = m_lastFiredMs.value(gestureId, -m_debounceMs - 1);
+    const qint64 last = m_lastFiredMs.value(groupKey, -m_debounceMs - 1);
     if (now - last < m_debounceMs) {
         return;
     }
-    m_lastFiredMs.insert(gestureId, now);
+    m_lastFiredMs.insert(groupKey, now);
 
     // Emit the same log format used by the QML effect so KCM "Test Gestures" stays live.
     qInfo().noquote() << QStringLiteral("KDE-gesture-plugin: %1 detected").arg(it->label);

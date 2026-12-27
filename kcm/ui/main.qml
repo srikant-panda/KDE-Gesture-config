@@ -249,7 +249,7 @@ KCM.SimpleKCM {
                 QQC2.Label {
                     Layout.fillWidth: true
                     Layout.preferredWidth: 0
-                    text: i18n("Higher sensitivity triggers gestures faster with less finger movement. Repeat delay prevents accidental double actions.")
+                    text: i18n("Higher sensitivity triggers gestures faster with less finger movement. Repeat delay applies only within the same gesture group (e.g. left/right or in/out).")
                     font: Kirigami.Theme.smallFont
                     opacity: 0.7
                     wrapMode: Text.WordWrap

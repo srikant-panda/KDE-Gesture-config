@@ -19,11 +19,12 @@ Item {
 
     required property ActionRegistry registry
 
-    // Executor-level debounce to guard against accidental double-execution
-    // from bouncy multi-finger gestures.
+    // Executor-level debounce per gesture group (e.g. swipe-3-h, swipe-3-v,
+    // swipe-4-h, swipe-4-v, pinch-4) so bouncy repeats in the same group are
+    // blocked without delaying a different gesture type.
     property int debounceMs: 150
 
-    property var _lastExecutedByGesture: ({})
+    property var _lastExecutedByGroup: ({})
 
     // Verified org.kde.kglobalaccel (/component/kwin) shortcut names on Plasma 6.8.4.
     readonly property var _windowShortcuts: ({
@@ -73,6 +74,25 @@ Item {
         }
     }
 
+    function _debounceGroupFor(gestureId) {
+        if (gestureId === "swipe-3-left" || gestureId === "swipe-3-right") {
+            return "swipe-3-h";
+        }
+        if (gestureId === "swipe-3-up" || gestureId === "swipe-3-down") {
+            return "swipe-3-v";
+        }
+        if (gestureId === "swipe-4-left" || gestureId === "swipe-4-right") {
+            return "swipe-4-h";
+        }
+        if (gestureId === "swipe-4-up" || gestureId === "swipe-4-down") {
+            return "swipe-4-v";
+        }
+        if (gestureId === "pinch-4-in" || gestureId === "pinch-4-out") {
+            return "pinch-4";
+        }
+        return gestureId;
+    }
+
     function executeGesture(gestureId, gestureLabel) {
         if (!registry) {
             console.warn("KDE-gesture-plugin: ActionRegistry is not configured");
@@ -94,16 +114,17 @@ Item {
             return;
         }
 
+        const groupKey = _debounceGroupFor(gestureId);
         const now = Date.now();
-        const lastMs = _lastExecutedByGesture[gestureId] || 0;
+        const lastMs = _lastExecutedByGroup[groupKey] || 0;
         if (now - lastMs < debounceMs) {
-            console.debug("KDE-gesture-plugin: Debounced duplicate execution for", gestureLabel);
+            console.debug("KDE-gesture-plugin: Debounced duplicate execution for", gestureLabel, "(group:", groupKey + ")");
             return;
         }
 
-        const updated = Object.assign({}, _lastExecutedByGesture);
-        updated[gestureId] = now;
-        _lastExecutedByGesture = updated;
+        const updated = Object.assign({}, _lastExecutedByGroup);
+        updated[groupKey] = now;
+        _lastExecutedByGroup = updated;
 
         const actionType = action.actionType;
         const actionValue = action.actionValue;
