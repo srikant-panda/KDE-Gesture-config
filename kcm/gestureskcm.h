@@ -32,6 +32,7 @@ class GesturesKcm : public KQuickConfigModule
     Q_PROPERTY(bool pluginEnabled READ pluginEnabled WRITE setPluginEnabled NOTIFY pluginEnabledChanged)
     Q_PROPERTY(int swipeThreshold READ swipeThreshold WRITE setSwipeThreshold NOTIFY thresholdsChanged)
     Q_PROPERTY(int pinchThreshold READ pinchThreshold WRITE setPinchThreshold NOTIFY thresholdsChanged)
+    Q_PROPERTY(int swipe4VerticalThreshold READ swipe4VerticalThreshold WRITE setSwipe4VerticalThreshold NOTIFY thresholdsChanged)
     Q_PROPERTY(int debounceMs READ debounceMs WRITE setDebounceMs NOTIFY thresholdsChanged)
     Q_PROPERTY(bool allowCustomCommands READ allowCustomCommands WRITE setAllowCustomCommands NOTIFY allowCustomCommandsChanged)
     Q_PROPERTY(QVariantList gestures READ gestures NOTIFY gesturesChanged)
@@ -53,6 +54,9 @@ public:
 
     int pinchThreshold() const;
     void setPinchThreshold(int percent);
+
+    int swipe4VerticalThreshold() const;
+    void setSwipe4VerticalThreshold(int percent);
 
     int debounceMs() const;
     void setDebounceMs(int ms);
@@ -112,8 +116,10 @@ private:
     bool m_pluginEnabled = true;
     int m_savedSwipeThreshold = 100;
     int m_swipeThreshold = 100;
-    int m_savedPinchThreshold = 100;
-    int m_pinchThreshold = 100;
+    int m_savedPinchThreshold = 60;
+    int m_pinchThreshold = 60;
+    int m_savedSwipe4VerticalThreshold = 50;
+    int m_swipe4VerticalThreshold = 50;
     int m_savedDebounceMs = 150;
     int m_debounceMs = 150;
     bool m_savedAllowCustomCommands = false;

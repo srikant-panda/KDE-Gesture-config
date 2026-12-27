@@ -118,6 +118,22 @@ void GesturesKcm::setPinchThreshold(int percent)
     updateDirtyState();
 }
 
+int GesturesKcm::swipe4VerticalThreshold() const
+{
+    return m_swipe4VerticalThreshold;
+}
+
+void GesturesKcm::setSwipe4VerticalThreshold(int percent)
+{
+    const int clamped = std::clamp(percent, 30, 100);
+    if (m_swipe4VerticalThreshold == clamped) {
+        return;
+    }
+    m_swipe4VerticalThreshold = clamped;
+    Q_EMIT thresholdsChanged();
+    updateDirtyState();
+}
+
 int GesturesKcm::debounceMs() const
 {
     return m_debounceMs;
@@ -400,6 +416,7 @@ void GesturesKcm::rebuildStateFromDefaults()
     m_pluginEnabled = true;
     m_swipeThreshold = 55;
     m_pinchThreshold = 60;
+    m_swipe4VerticalThreshold = 50;
     m_debounceMs = 150;
     m_allowCustomCommands = false;
     m_states.clear();
@@ -418,6 +435,7 @@ void GesturesKcm::load()
     m_pluginEnabled = group.readEntry(QStringLiteral("Enabled"), true);
     m_swipeThreshold = std::clamp(group.readEntry(QStringLiteral("SwipeThreshold"), 55), 30, 100);
     m_pinchThreshold = std::clamp(group.readEntry(QStringLiteral("PinchThreshold"), 60), 30, 100);
+    m_swipe4VerticalThreshold = std::clamp(group.readEntry(QStringLiteral("Swipe4VerticalThreshold"), 50), 30, 100);
     m_debounceMs = std::clamp(group.readEntry(QStringLiteral("DebounceMs"), 150), 50, 1000);
     m_allowCustomCommands = group.readEntry(QStringLiteral("AllowCustomCommands"), false);
 
@@ -442,6 +460,7 @@ void GesturesKcm::load()
     m_savedPluginEnabled = m_pluginEnabled;
     m_savedSwipeThreshold = m_swipeThreshold;
     m_savedPinchThreshold = m_pinchThreshold;
+    m_savedSwipe4VerticalThreshold = m_swipe4VerticalThreshold;
     m_savedDebounceMs = m_debounceMs;
     m_savedAllowCustomCommands = m_allowCustomCommands;
     m_savedStates = m_states;
@@ -462,6 +481,7 @@ void GesturesKcm::save()
     group.writeEntry(QStringLiteral("Enabled"), m_pluginEnabled);
     group.writeEntry(QStringLiteral("SwipeThreshold"), m_swipeThreshold);
     group.writeEntry(QStringLiteral("PinchThreshold"), m_pinchThreshold);
+    group.writeEntry(QStringLiteral("Swipe4VerticalThreshold"), m_swipe4VerticalThreshold);
     group.writeEntry(QStringLiteral("DebounceMs"), m_debounceMs);
     group.writeEntry(QStringLiteral("AllowCustomCommands"), m_allowCustomCommands);
 
@@ -483,6 +503,7 @@ void GesturesKcm::save()
     m_savedPluginEnabled = m_pluginEnabled;
     m_savedSwipeThreshold = m_swipeThreshold;
     m_savedPinchThreshold = m_pinchThreshold;
+    m_savedSwipe4VerticalThreshold = m_swipe4VerticalThreshold;
     m_savedDebounceMs = m_debounceMs;
     m_savedAllowCustomCommands = m_allowCustomCommands;
     m_savedStates = m_states;
@@ -507,12 +528,14 @@ void GesturesKcm::updateDirtyState()
     bool dirty = (m_pluginEnabled != m_savedPluginEnabled)
         || (m_swipeThreshold != m_savedSwipeThreshold)
         || (m_pinchThreshold != m_savedPinchThreshold)
+        || (m_swipe4VerticalThreshold != m_savedSwipe4VerticalThreshold)
         || (m_debounceMs != m_savedDebounceMs)
         || (m_allowCustomCommands != m_savedAllowCustomCommands);
 
     bool isDefault = m_pluginEnabled
         && (m_swipeThreshold == 55)
         && (m_pinchThreshold == 60)
+        && (m_swipe4VerticalThreshold == 50)
         && (m_debounceMs == 150)
         && !m_allowCustomCommands;
 

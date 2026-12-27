@@ -105,8 +105,9 @@ QtObject {
 
     property bool pluginEnabled: true
     property bool allowCustomCommands: false
-    property real swipeThreshold: 1.0
-    property real pinchThreshold: 1.0
+    property real swipeThreshold: 0.55
+    property real pinchThreshold: 0.60
+    property real swipe4VerticalThreshold: 0.50
     property int debounceMs: 150
     property var _lookup: ({})
     property int mappingCount: 0
@@ -183,6 +184,7 @@ QtObject {
         let commandsAllowed = false;
         let nextSwipeThreshold = 0.55;
         let nextPinchThreshold = 0.60;
+        let nextSwipe4VerticalThreshold = 0.50;
         let nextDebounceMs = 150;
 
         if (config) {
@@ -197,6 +199,7 @@ QtObject {
             commandsAllowed = _readBool("AllowCustomCommands", false);
             nextSwipeThreshold = _readClampedInt("SwipeThreshold", 55, 30, 100) / 100.0;
             nextPinchThreshold = _readClampedInt("PinchThreshold", 60, 30, 100) / 100.0;
+            nextSwipe4VerticalThreshold = _readClampedInt("Swipe4VerticalThreshold", 50, 30, 100) / 100.0;
             nextDebounceMs = _readClampedInt("DebounceMs", 150, 50, 1000);
 
             // 1. Read structured per-gesture KConfigXT entries
@@ -270,6 +273,7 @@ QtObject {
         allowCustomCommands = commandsAllowed;
         swipeThreshold = nextSwipeThreshold;
         pinchThreshold = nextPinchThreshold;
+        swipe4VerticalThreshold = nextSwipe4VerticalThreshold;
         debounceMs = nextDebounceMs;
         _lookup = map;
         mappingCount = keys.length;

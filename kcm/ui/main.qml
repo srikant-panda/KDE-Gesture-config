@@ -178,6 +178,42 @@ KCM.SimpleKCM {
                     Layout.fillWidth: true
                 }
 
+                // 4-finger vertical sensitivity (Volume / Brightness)
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.smallSpacing
+
+                    RowLayout {
+                        Layout.fillWidth: true
+
+                        QQC2.Label {
+                            text: i18n("Volume / brightness sensitivity")
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                        }
+
+                        QQC2.Label {
+                            text: Math.round(((100 - kcm.swipe4VerticalThreshold) / 70.0) * 100) + "%"
+                            font.bold: true
+                        }
+                    }
+
+                    QQC2.Slider {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        wheelEnabled: false
+                        from: 0
+                        to: 100
+                        stepSize: 5
+                        value: Math.round(((100 - kcm.swipe4VerticalThreshold) / 70.0) * 100)
+                        onMoved: kcm.swipe4VerticalThreshold = Math.round(100 - (value * 0.7))
+                    }
+                }
+
+                Kirigami.Separator {
+                    Layout.fillWidth: true
+                }
+
                 // Repeat delay
                 ColumnLayout {
                     Layout.fillWidth: true
