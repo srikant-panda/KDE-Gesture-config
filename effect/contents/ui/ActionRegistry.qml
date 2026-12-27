@@ -27,7 +27,7 @@ QtObject {
     property var config: null
 
     readonly property int expectedSchemaVersion: 2
-    readonly property var supportedActionTypes: ["WindowManagement", "KWinEffect", "VirtualDesktop", "Shortcut", "Command"]
+    readonly property var supportedActionTypes: ["WindowManagement", "KWinEffect", "VirtualDesktop", "SystemControl", "Shortcut", "Command"]
 
     // Phase 3 defaults (used as fallback if config is missing or invalid)
     readonly property var defaultMappings: [
@@ -72,6 +72,20 @@ QtObject {
             enabled: true,
             actionType: "VirtualDesktop",
             actionValue: "Previous"
+        },
+        {
+            gestureId: "swipe-4-up",
+            configPrefix: "Swipe4Up",
+            enabled: true,
+            actionType: "SystemControl",
+            actionValue: "VolumeUp"
+        },
+        {
+            gestureId: "swipe-4-down",
+            configPrefix: "Swipe4Down",
+            enabled: true,
+            actionType: "SystemControl",
+            actionValue: "VolumeDown"
         },
         {
             gestureId: "pinch-4-in",

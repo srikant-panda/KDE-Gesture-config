@@ -30,7 +30,16 @@ Item {
         "PreviousWindow": "Walk Through Windows (Reverse)",
         "NextWindow": "Walk Through Windows",
         "Minimize": "Window Minimize",
-        "Maximize": "Window Maximize"
+        "Maximize": "Window Maximize",
+        "Close": "Window Close"
+    })
+
+    readonly property var _systemShortcuts: ({
+        "VolumeUp": { component: "kmix", shortcut: "increase_volume" },
+        "VolumeDown": { component: "kmix", shortcut: "decrease_volume" },
+        "VolumeMute": { component: "kmix", shortcut: "mute" },
+        "BrightnessUp": { component: "org_kde_powerdevil", shortcut: "Increase Screen Brightness" },
+        "BrightnessDown": { component: "org_kde_powerdevil", shortcut: "Decrease Screen Brightness" }
     })
 
     readonly property var _desktopShortcuts: ({
@@ -105,6 +114,8 @@ Item {
                 _executeWindowManagement(actionValue, gestureLabel);
             } else if (actionType === "VirtualDesktop") {
                 _executeVirtualDesktop(actionValue, gestureLabel);
+            } else if (actionType === "SystemControl") {
+                _executeSystemControl(actionValue, gestureLabel);
             } else if (actionType === "KWinEffect") {
                 _executeKWinEffect(actionValue, gestureLabel);
             } else if (actionType === "Shortcut") {
@@ -136,6 +147,22 @@ Item {
             return;
         }
         _invokeKWinShortcut(shortcut, "VirtualDesktop(" + value + ") [" + label + "]");
+    }
+
+    function _executeSystemControl(value, label) {
+        const entry = _systemShortcuts[value];
+        if (!entry) {
+            console.warn("KDE-gesture-plugin: Unsupported SystemControl value:", value, "for", label);
+            return;
+        }
+        _invokeDBus(
+            "org.kde.kglobalaccel",
+            "/component/" + entry.component,
+            "org.kde.kglobalaccel.Component",
+            "invokeShortcut",
+            [entry.shortcut],
+            "SystemControl(" + value + ") [" + label + "]"
+        );
     }
 
     function _executeKWinEffect(value, label) {

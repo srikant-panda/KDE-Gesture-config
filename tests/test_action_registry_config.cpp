@@ -54,6 +54,8 @@ private Q_SLOTS:
             QStringLiteral("Swipe3Down"),
             QStringLiteral("Swipe4Left"),
             QStringLiteral("Swipe4Right"),
+            QStringLiteral("Swipe4Up"),
+            QStringLiteral("Swipe4Down"),
             QStringLiteral("Pinch4In"),
             QStringLiteral("Pinch4Out"),
         };
@@ -73,8 +75,8 @@ private Q_SLOTS:
 
         QCOMPARE(registry->property("pluginEnabled").toBool(), true);
         QCOMPARE(registry->property("allowCustomCommands").toBool(), false);
-        QCOMPARE(registry->property("mappingCount").toInt(), 8);
-        QCOMPARE(registry->property("enabledCount").toInt(), 8);
+        QCOMPARE(registry->property("mappingCount").toInt(), 10);
+        QCOMPARE(registry->property("enabledCount").toInt(), 10);
         QCOMPARE(registry->property("swipeThreshold").toDouble(), 0.55);
         QCOMPARE(registry->property("pinchThreshold").toDouble(), 0.60);
         QCOMPARE(registry->property("debounceMs").toInt(), 150);
@@ -109,7 +111,7 @@ private Q_SLOTS:
         registry->setProperty("config", cfg);
         QMetaObject::invokeMethod(registry.get(), "reloadFromConfig");
 
-        QCOMPARE(registry->property("enabledCount").toInt(), 7);
+        QCOMPARE(registry->property("enabledCount").toInt(), 9);
         QCOMPARE(registry->property("allowCustomCommands").toBool(), true);
         QCOMPARE(registry->property("swipeThreshold").toDouble(), 0.30);
         QCOMPARE(registry->property("pinchThreshold").toDouble(), 1.00);

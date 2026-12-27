@@ -55,6 +55,7 @@ const QStringList kValidActionTypes = {
     QStringLiteral("WindowManagement"),
     QStringLiteral("KWinEffect"),
     QStringLiteral("VirtualDesktop"),
+    QStringLiteral("SystemControl"),
     QStringLiteral("Shortcut"),
     QStringLiteral("Command"),
 };
@@ -71,6 +72,8 @@ QList<GestureRule> defaultRules()
         {QStringLiteral("swipe-3-down"), QStringLiteral("Swipe3Down"), QStringLiteral("Three-finger swipe down"), true, QStringLiteral("KWinEffect"), QStringLiteral("ShowDesktop")},
         {QStringLiteral("swipe-4-left"), QStringLiteral("Swipe4Left"), QStringLiteral("Four-finger swipe left"), true, QStringLiteral("VirtualDesktop"), QStringLiteral("Next")},
         {QStringLiteral("swipe-4-right"), QStringLiteral("Swipe4Right"), QStringLiteral("Four-finger swipe right"), true, QStringLiteral("VirtualDesktop"), QStringLiteral("Previous")},
+        {QStringLiteral("swipe-4-up"), QStringLiteral("Swipe4Up"), QStringLiteral("Four-finger swipe up"), true, QStringLiteral("SystemControl"), QStringLiteral("VolumeUp")},
+        {QStringLiteral("swipe-4-down"), QStringLiteral("Swipe4Down"), QStringLiteral("Four-finger swipe down"), true, QStringLiteral("SystemControl"), QStringLiteral("VolumeDown")},
         {QStringLiteral("pinch-4-in"), QStringLiteral("Pinch4In"), QStringLiteral("Four-finger pinch in"), true, QStringLiteral("WindowManagement"), QStringLiteral("Minimize")},
         {QStringLiteral("pinch-4-out"), QStringLiteral("Pinch4Out"), QStringLiteral("Four-finger pinch out"), true, QStringLiteral("WindowManagement"), QStringLiteral("Maximize")},
     };
@@ -168,6 +171,18 @@ bool GestureOverrideFilter::isWindowSwitcherGesture(const QString &gestureId) co
         && (it->actionValue == QLatin1String("NextWindow") || it->actionValue == QLatin1String("PreviousWindow"));
 }
 
+bool GestureOverrideFilter::isContinuousSystemGesture(const QString &gestureId) const
+{
+    const auto it = m_rules.constFind(gestureId);
+    if (it == m_rules.constEnd() || !it->enabled || it->actionType != QLatin1String("SystemControl")) {
+        return false;
+    }
+    return it->actionValue == QLatin1String("VolumeUp")
+        || it->actionValue == QLatin1String("VolumeDown")
+        || it->actionValue == QLatin1String("BrightnessUp")
+        || it->actionValue == QLatin1String("BrightnessDown");
+}
+
 qreal GestureOverrideFilter::swipeMinDelta() const
 {
     return kBaseSwipeDelta * (static_cast<qreal>(m_swipeThresholdPercent) / 100.0);
@@ -176,6 +191,11 @@ qreal GestureOverrideFilter::swipeMinDelta() const
 qreal GestureOverrideFilter::swipeStepDelta() const
 {
     return std::max<qreal>(28.0, swipeMinDelta() * 0.75);
+}
+
+qreal GestureOverrideFilter::systemStepDelta() const
+{
+    return std::max<qreal>(22.0, swipeMinDelta() * 0.6);
 }
 
 qreal GestureOverrideFilter::pinchMinScaleDelta() const
@@ -188,7 +208,9 @@ void GestureOverrideFilter::resetSwipeState()
     m_activeSwipeFingers = 0;
     m_swipeFired = false;
     m_tabBoxSession = false;
+    m_systemControlSession = false;
     m_tabBoxStepAccum = 0.0;
+    m_systemStepAccum = 0.0;
     m_swipeAxis = SwipeAxis::None;
     m_swipeDelta = QPointF();
 }
@@ -340,6 +362,22 @@ bool GestureOverrideFilter::swipeGestureUpdate(PointerSwipeGestureUpdateEvent *e
         return true;
     }
 
+    // Smooth continuous Volume / Brightness stepping while dragging 4 fingers up/down
+    if (m_systemControlSession && m_swipeAxis == SwipeAxis::Vertical) {
+        m_systemStepAccum += event->delta.y();
+        const qreal step = systemStepDelta();
+        while (std::abs(m_systemStepAccum) >= step) {
+            const bool movingUp = m_systemStepAccum < 0;
+            const QString id = QStringLiteral("swipe-%1-%2").arg(m_activeSwipeFingers).arg(movingUp ? QStringLiteral("up") : QStringLiteral("down"));
+            const auto it = m_rules.constFind(id);
+            if (it != m_rules.constEnd() && it->enabled && it->actionType == QLatin1String("SystemControl")) {
+                executeSystemControl(it->actionValue, true);
+            }
+            m_systemStepAccum += movingUp ? step : -step;
+        }
+        return true;
+    }
+
     // Trigger immediately on update once threshold is reached (snappy Windows 11 feel)
     if (!m_swipeFired) {
         const qreal travel = (m_swipeAxis == SwipeAxis::Horizontal)
@@ -356,6 +394,17 @@ bool GestureOverrideFilter::swipeGestureUpdate(PointerSwipeGestureUpdateEvent *e
                         qInfo().noquote() << QStringLiteral("KDE-gesture-plugin: %1 detected").arg(label);
                         m_swipeFired = true;
                         m_tabBoxStepAccum = 0.0;
+                        return true;
+                    }
+                }
+                if (m_swipeAxis == SwipeAxis::Vertical && isContinuousSystemGesture(id)) {
+                    const auto it = m_rules.constFind(id);
+                    if (it != m_rules.constEnd()) {
+                        qInfo().noquote() << QStringLiteral("KDE-gesture-plugin: %1 detected").arg(it->label);
+                        executeSystemControl(it->actionValue, true);
+                        m_swipeFired = true;
+                        m_systemControlSession = true;
+                        m_systemStepAccum = 0.0;
                         return true;
                     }
                 }
@@ -559,8 +608,21 @@ void GestureOverrideFilter::executeRule(const GestureRule &rule)
             } else if (KWin::workspace()) {
                 KWin::workspace()->slotWindowMaximize();
             }
+        } else if (rule.actionValue == QLatin1String("Close")) {
+            if (inOverview) {
+                invokeKWinShortcut(QStringLiteral("Overview"));
+            } else if (KWin::workspace()) {
+                KWin::workspace()->slotWindowClose();
+            }
         } else {
             qWarning() << "KDE-gesture-plugin: Unsupported WindowManagement value:" << rule.actionValue;
+        }
+        return;
+    }
+
+    if (rule.actionType == QLatin1String("SystemControl")) {
+        if (!executeSystemControl(rule.actionValue, false)) {
+            qWarning() << "KDE-gesture-plugin: Unsupported SystemControl value:" << rule.actionValue;
         }
         return;
     }
@@ -593,15 +655,45 @@ void GestureOverrideFilter::executeRule(const GestureRule &rule)
     qWarning() << "KDE-gesture-plugin: Unsupported actionType:" << rule.actionType;
 }
 
-void GestureOverrideFilter::invokeKWinShortcut(const QString &shortcutName) const
+bool GestureOverrideFilter::executeSystemControl(const QString &value, bool fineStep) const
+{
+    if (value == QLatin1String("VolumeUp")) {
+        invokeComponentShortcut(QStringLiteral("kmix"), fineStep ? QStringLiteral("increase_volume_small") : QStringLiteral("increase_volume"));
+        return true;
+    }
+    if (value == QLatin1String("VolumeDown")) {
+        invokeComponentShortcut(QStringLiteral("kmix"), fineStep ? QStringLiteral("decrease_volume_small") : QStringLiteral("decrease_volume"));
+        return true;
+    }
+    if (value == QLatin1String("VolumeMute")) {
+        invokeComponentShortcut(QStringLiteral("kmix"), QStringLiteral("mute"));
+        return true;
+    }
+    if (value == QLatin1String("BrightnessUp")) {
+        invokeComponentShortcut(QStringLiteral("org_kde_powerdevil"), fineStep ? QStringLiteral("Increase Screen Brightness Small") : QStringLiteral("Increase Screen Brightness"));
+        return true;
+    }
+    if (value == QLatin1String("BrightnessDown")) {
+        invokeComponentShortcut(QStringLiteral("org_kde_powerdevil"), fineStep ? QStringLiteral("Decrease Screen Brightness Small") : QStringLiteral("Decrease Screen Brightness"));
+        return true;
+    }
+    return false;
+}
+
+void GestureOverrideFilter::invokeComponentShortcut(const QString &component, const QString &shortcutName) const
 {
     QDBusMessage msg = QDBusMessage::createMethodCall(
         QStringLiteral("org.kde.kglobalaccel"),
-        QStringLiteral("/component/kwin"),
+        QStringLiteral("/component/") + component,
         QStringLiteral("org.kde.kglobalaccel.Component"),
         QStringLiteral("invokeShortcut"));
     msg << shortcutName;
     QDBusConnection::sessionBus().asyncCall(msg);
+}
+
+void GestureOverrideFilter::invokeKWinShortcut(const QString &shortcutName) const
+{
+    invokeComponentShortcut(QStringLiteral("kwin"), shortcutName);
 }
 
 void GestureOverrideFilter::toggleKWinEffect(const QString &effectId) const

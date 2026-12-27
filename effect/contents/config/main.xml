@@ -102,6 +102,28 @@
             <default>Previous</default>
         </entry>
 
+        <!-- Four-finger swipe up -->
+        <entry name="Swipe4UpEnabled" type="Bool">
+            <default>true</default>
+        </entry>
+        <entry name="Swipe4UpActionType" type="String">
+            <default>SystemControl</default>
+        </entry>
+        <entry name="Swipe4UpActionValue" type="String">
+            <default>VolumeUp</default>
+        </entry>
+
+        <!-- Four-finger swipe down -->
+        <entry name="Swipe4DownEnabled" type="Bool">
+            <default>true</default>
+        </entry>
+        <entry name="Swipe4DownActionType" type="String">
+            <default>SystemControl</default>
+        </entry>
+        <entry name="Swipe4DownActionValue" type="String">
+            <default>VolumeDown</default>
+        </entry>
+
         <!-- Four-finger pinch in -->
         <entry name="Pinch4InEnabled" type="Bool">
             <default>true</default>

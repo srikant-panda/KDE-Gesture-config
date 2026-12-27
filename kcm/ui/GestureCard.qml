@@ -31,6 +31,7 @@ Kirigami.AbstractCard {
         "WindowManagement": i18n("Window"),
         "KWinEffect": i18n("Desktop Effect"),
         "VirtualDesktop": i18n("Virtual Desktop"),
+        "SystemControl": i18n("Volume / Brightness"),
         "Shortcut": i18n("Shortcut"),
         "Command": i18n("App / Command")
     })

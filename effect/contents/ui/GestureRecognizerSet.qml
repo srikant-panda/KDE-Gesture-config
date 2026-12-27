@@ -77,6 +77,20 @@ Item {
             label: "Four-finger swipe right"
         },
         {
+            id: "swipe-4-up",
+            type: "swipe",
+            fingers: 4,
+            direction: KWinComponents.SwipeGestureHandler.Direction.Up,
+            label: "Four-finger swipe up"
+        },
+        {
+            id: "swipe-4-down",
+            type: "swipe",
+            fingers: 4,
+            direction: KWinComponents.SwipeGestureHandler.Direction.Down,
+            label: "Four-finger swipe down"
+        },
+        {
             id: "pinch-4-in",
             type: "pinch",
             fingers: 4,

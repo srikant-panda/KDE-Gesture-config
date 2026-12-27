@@ -34,6 +34,7 @@ const QStringList kSupportedActionTypes = {
     QStringLiteral("WindowManagement"),
     QStringLiteral("KWinEffect"),
     QStringLiteral("VirtualDesktop"),
+    QStringLiteral("SystemControl"),
     QStringLiteral("Shortcut"),
     QStringLiteral("Command"),
 };
@@ -47,6 +48,8 @@ QList<GestureDefinition> buildDefinitions()
         {QStringLiteral("swipe-3-down"), QStringLiteral("Swipe3Down"), i18n("Three-finger swipe down"), i18n("3-finger Swipe"), QStringLiteral("KWinEffect"), QStringLiteral("ShowDesktop"), false},
         {QStringLiteral("swipe-4-left"), QStringLiteral("Swipe4Left"), i18n("Four-finger swipe left"), i18n("4-finger Swipe"), QStringLiteral("VirtualDesktop"), QStringLiteral("Next"), false},
         {QStringLiteral("swipe-4-right"), QStringLiteral("Swipe4Right"), i18n("Four-finger swipe right"), i18n("4-finger Swipe"), QStringLiteral("VirtualDesktop"), QStringLiteral("Previous"), false},
+        {QStringLiteral("swipe-4-up"), QStringLiteral("Swipe4Up"), i18n("Four-finger swipe up"), i18n("4-finger Swipe"), QStringLiteral("SystemControl"), QStringLiteral("VolumeUp"), false},
+        {QStringLiteral("swipe-4-down"), QStringLiteral("Swipe4Down"), i18n("Four-finger swipe down"), i18n("4-finger Swipe"), QStringLiteral("SystemControl"), QStringLiteral("VolumeDown"), false},
         {QStringLiteral("pinch-4-in"), QStringLiteral("Pinch4In"), i18n("Four-finger pinch in"), i18n("4-finger Pinch"), QStringLiteral("WindowManagement"), QStringLiteral("Minimize"), false},
         {QStringLiteral("pinch-4-out"), QStringLiteral("Pinch4Out"), i18n("Four-finger pinch out"), i18n("4-finger Pinch"), QStringLiteral("WindowManagement"), QStringLiteral("Maximize"), false},
     };
@@ -202,6 +205,16 @@ QStringList GesturesKcm::actionValuesForType(const QString &actionType) const
             QStringLiteral("NextWindow"),
             QStringLiteral("Minimize"),
             QStringLiteral("Maximize"),
+            QStringLiteral("Close"),
+        };
+    }
+    if (actionType == QLatin1String("SystemControl")) {
+        return {
+            QStringLiteral("VolumeUp"),
+            QStringLiteral("VolumeDown"),
+            QStringLiteral("VolumeMute"),
+            QStringLiteral("BrightnessUp"),
+            QStringLiteral("BrightnessDown"),
         };
     }
     if (actionType == QLatin1String("KWinEffect")) {

@@ -62,10 +62,12 @@ private:
     bool hasEnabledSwipeForFingers(int fingers) const;
     bool hasEnabledPinchForFingers(int fingers) const;
     bool isWindowSwitcherGesture(const QString &gestureId) const;
+    bool isContinuousSystemGesture(const QString &gestureId) const;
     QString resolveSwipeGestureId(int fingers, SwipeAxis axis, qreal dx, qreal dy) const;
     QString resolvePinchGestureId(int fingers, qreal scale) const;
     qreal swipeMinDelta() const;
     qreal swipeStepDelta() const;
+    qreal systemStepDelta() const;
     qreal pinchMinScaleDelta() const;
     void resetSwipeState();
     void resetPinchState();
@@ -78,8 +80,10 @@ private:
 
     void dispatchGesture(const QString &gestureId);
     void executeRule(const GestureRule &rule);
+    bool executeSystemControl(const QString &value, bool fineStep) const;
     bool isOverviewActive() const;
     bool isShowingDesktop() const;
+    void invokeComponentShortcut(const QString &component, const QString &shortcutName) const;
     void invokeKWinShortcut(const QString &shortcutName) const;
     void toggleKWinEffect(const QString &effectId) const;
     void invokeCustomCommand(const QString &gestureId) const;
@@ -98,7 +102,9 @@ private:
     int m_activeSwipeFingers = 0;
     bool m_swipeFired = false;
     bool m_tabBoxSession = false;
+    bool m_systemControlSession = false;
     qreal m_tabBoxStepAccum = 0.0;
+    qreal m_systemStepAccum = 0.0;
     SwipeAxis m_swipeAxis = SwipeAxis::None;
     QPointF m_swipeDelta;
 
