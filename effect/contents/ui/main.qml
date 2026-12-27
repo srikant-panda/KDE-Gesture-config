@@ -13,30 +13,22 @@ KWinComponents.SceneEffect {
     visible: false
 
     Component.onCompleted: {
-        console.info("KDE-gesture-plugin: Plugin loaded");
+        console.info("KDE-gesture-plugin: Plugin loaded (" + recognizers.registeredCount + " gesture recognizers registered)");
     }
 
     Component.onDestruction: {
         console.info("KDE-gesture-plugin: Plugin unloaded");
     }
 
-    KWinComponents.SwipeGestureHandler {
-        deviceType: KWinComponents.SwipeGestureHandler.Device.Touchpad
-        direction: KWinComponents.SwipeGestureHandler.Direction.Left
-        fingerCount: 3
+    GestureRecognizerSet {
+        id: recognizers
 
-        onActivated: {
-            console.info("KDE-gesture-plugin: Three-finger swipe left detected");
+        onGestureDetected: (gestureId, label) => {
+            console.info("KDE-gesture-plugin: " + label + " detected");
         }
-    }
 
-    KWinComponents.SwipeGestureHandler {
-        deviceType: KWinComponents.SwipeGestureHandler.Device.Touchpad
-        direction: KWinComponents.SwipeGestureHandler.Direction.Right
-        fingerCount: 3
-
-        onActivated: {
-            console.info("KDE-gesture-plugin: Three-finger swipe right detected");
+        onGestureCancelled: (gestureId, label) => {
+            console.debug("KDE-gesture-plugin: " + label + " cancelled");
         }
     }
 }

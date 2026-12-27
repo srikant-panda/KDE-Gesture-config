@@ -7,7 +7,7 @@
             }
         ],
         "Category": "Window Management",
-        "Description": "Minimal native KWin declarative effect that detects and logs three-finger horizontal swipe gestures (Phase 1 prototype).",
+        "Description": "Native KWin declarative effect that detects and logs multi-finger touchpad swipe and pinch gestures (Phase 2 recognition engine).",
         "EnabledByDefault": false,
         "Id": "kde-gesture-plugin",
         "License": "GPL-2.0-or-later",

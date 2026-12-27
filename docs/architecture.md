@@ -50,7 +50,7 @@ Confirmed from `/usr/share/kwin/effects/cube/` and `libkwin.so.6.8.4` meta-objec
   - Properties: `direction` (`Direction`: `Invalid`, `Down`, `Left`, `Up`, `Right`), `fingerCount` (`int`), `progress` (`qreal`, normalized `0.0–1.0`), `deviceType` (`Device`: `Touchpad`, `Touchscreen`).
   - Signals: `activated()`, `cancelled()`, `progressChanged()`, `directionChanged()`, `fingerCountChanged()`, `deviceTypeChanged()`.
 - **`PinchGestureHandler` (`org.kde.kwin`):**
-  - Properties: `direction` (`Direction`: `Expanding`, `Contracting`), `fingerCount` (`int`), `progress` (`qreal`), `deviceType` (`Device`: `Touchpad`).
+  - Properties: `direction` (`Direction`: `Expanding`, `Contracting`), `fingerCount` (`int`), `progress` (`qreal`). *(Validated at runtime on KWin `6.8.4`: `PinchGestureHandler` does **not** expose a writable `deviceType` QML property, even though `Device` enum and `deviceTypeChanged` appear in meta-object symbols — pinch gestures are touchpad-only in KWin.)*
   - Signals: `activated()`, `cancelled()`, `progressChanged()`, `directionChanged()`, `fingerCountChanged()`, `deviceTypeChanged()`.
 - **`ShortcutHandler` (`org.kde.kwin`):**
   - Properties: `name` (`QString`), `text` (`QString`), `sequence` (`QVariant`).

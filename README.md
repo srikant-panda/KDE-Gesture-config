@@ -9,7 +9,7 @@ An independent, native KWin gesture customization plugin for **KDE Plasma 6 (Way
 - **Languages:** QML and C++
 - **UI framework:** Qt 6 and Kirigami
 - **Build system:** CMake and Extra CMake Modules (ECM)
-- **Status:** Phase 1 complete (Minimal native declarative KWin Desktop Effect implemented, installed user-locally, and verified for discovery/load/unload)
+- **Status:** Phase 2 complete (Full 8-gesture touchpad recognition engine implemented, verified in isolated KWin `6.8.4` virtual session; no actions executed yet)
 
 ## Project Objective
 
@@ -59,9 +59,20 @@ See [docs/architecture.md](docs/architecture.md) for full details and trade-offs
 - [docs/requirements.md](docs/requirements.md) — Functional, non-functional, configuration, UI, compatibility, and safety requirements.
 - [docs/development-roadmap.md](docs/development-roadmap.md) — Phased implementation roadmap with entry/exit criteria and verification checkpoints.
 
-## Build, Install & Usage (Phase 1)
+## Build, Install & Usage (Phase 2)
 
-Phase 1 provides a minimal headless declarative KWin Desktop Effect (`kde-gesture-plugin`) that registers three-finger horizontal touchpad swipe handlers (`Left` and `Right`) and logs recognition messages without executing any desktop actions.
+Phase 2 implements a modular headless declarative KWin Desktop Effect (`kde-gesture-plugin`) with `GestureRecognizerSet.qml` recognizing all eight required touchpad gestures (without executing any desktop actions yet):
+
+| Fingers | Gesture | Expected Log Message |
+|---------|---------|----------------------|
+| 3 | Swipe left | `KDE-gesture-plugin: Three-finger swipe left detected` |
+| 3 | Swipe right | `KDE-gesture-plugin: Three-finger swipe right detected` |
+| 3 | Swipe up | `KDE-gesture-plugin: Three-finger swipe up detected` |
+| 3 | Swipe down | `KDE-gesture-plugin: Three-finger swipe down detected` |
+| 4 | Swipe left | `KDE-gesture-plugin: Four-finger swipe left detected` |
+| 4 | Swipe right | `KDE-gesture-plugin: Four-finger swipe right detected` |
+| 4 | Pinch inward | `KDE-gesture-plugin: Four-finger pinch in detected` |
+| 4 | Pinch outward | `KDE-gesture-plugin: Four-finger pinch out detected` |
 
 ### Build & User-Local Installation (No Root)
 
@@ -92,12 +103,14 @@ kpackagetool6 --type KWin/Effect --list
 qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect kde-gesture-plugin
 qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.isEffectLoaded kde-gesture-plugin
 
-# Watch logs while performing 3-finger swipe left/right on the touchpad
+# Watch logs while performing each of the 8 gestures on the touchpad
 journalctl --user -u plasma-kwin_wayland -f | grep "KDE-gesture-plugin"
 
 # Unload cleanly
 qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect kde-gesture-plugin
 ```
+
+> **QML cache note when upgrading in an active session:** If KWin already loaded an earlier version of `main.qml` during the same login session, it may keep the old compiled component in memory / `~/.cache/kwin/qmlcache/`. Log out and back in (or clear `~/.cache/kwin/qmlcache/` before restarting KWin) if the load message does not show `(8 gesture recognizers registered)`.
 
 **Persistent enable / disable (updates `~/.config/kwinrc` `[Plugins]`):**
 

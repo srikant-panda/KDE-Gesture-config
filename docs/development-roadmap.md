@@ -2,7 +2,7 @@
 
 - **Project:** KDE-gesture-plugin
 - **Developer:** Srikant Panda
-- **Current Status:** Phase 1 implemented and verified for build/install/load/unload; awaiting manual touchpad gesture confirmation and approval for Phase 2.
+- **Current Status:** Phase 2 recognition engine implemented and verified in isolated KWin `6.8.4` virtual session; awaiting manual 8-gesture touchpad verification and approval for Phase 3 (config-driven engine & action dispatcher).
 
 ---
 
@@ -27,7 +27,19 @@
 
 ---
 
-## Phase 2 — Config-Driven Engine & Action Dispatcher
+## Phase 2 — Complete Gesture Recognition Engine *(Implemented — awaiting manual touchpad verification)*
+**Goal:** Recognize all eight required touchpad gestures natively and modularly, completely decoupled from action execution.
+
+- Added `effect/contents/ui/GestureRecognizerSet.qml` using `Instantiator` over deduplicated declarative models for `SwipeGestureHandler` (6 swipe gestures) and `PinchGestureHandler` (2 pinch gestures).
+- Added registration deduplication, `150 ms` duplicate/overlap debounce guards, and safe cancellation handling (`gestureCancelled`).
+- Updated `effect/contents/ui/main.qml` to stay a thin headless `SceneEffect` logger connected to `GestureRecognizerSet`.
+- Verified runtime behavior in isolated `dbus-run-session -- kwin_wayland --virtual` (`8 gesture recognizers registered`, clean load/unload/reload cycle, zero errors).
+- Caught and fixed two real KWin `6.8.4` / Qt `6.12.1` issues: `QtObject` default property rejected with `Instantiator` (switched to `Item` with `visible: false`), and `PinchGestureHandler` lacks a writable `deviceType` QML property.
+- **Pending manual verification:** Physical execution of all 8 touchpad gestures and confirming normal touchpad/Plasma gestures remain functional.
+
+---
+
+## Next Phase — Config-Driven Engine & Action Dispatcher
 **Goal:** Make all mappings fully configurable, validated, and decoupled from defaults.
 
 - Implement `ConfigStore.qml`:

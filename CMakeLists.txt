@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(KDE-gesture-plugin VERSION 0.1.0 LANGUAGES NONE)
+project(KDE-gesture-plugin VERSION 0.2.0 LANGUAGES NONE)
 
 set(KF6_MIN_VERSION "6.0.0")
 
