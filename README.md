@@ -1,144 +1,224 @@
 # KDE-gesture-plugin
 
-An independent, native KWin gesture customization plugin for **KDE Plasma 6 (Wayland)** with a Kirigami System Settings module, persistent KConfig storage, sensitivity controls, live gesture testing, and opt-in validated custom commands.
+Native touchpad gesture customization plugin for **KDE Plasma 6 (Wayland)** with a clean Kirigami System Settings page, persistent KConfig storage, live reload, interactive Alt+Tab Task Switcher, Windows-style Overview behavior, and smooth vertical brightness/volume control.
 
 - **Version:** `1.0.0`
-- **Developer:** Srikant Panda
-- **Target:** KDE Plasma 6 / KWin (Wayland-first; validated on KWin `6.8.4`, Qt `6.12.1`, KF6 `6.33.0`)
+- **Author:** Srikant Panda
+- **Target:** KDE Plasma 6 / KWin on Wayland (works across Linux distributions)
 - **License:** GPL-2.0-or-later
-
----
-
-## Screenshots
-
-> *Placeholders — add screenshots from your Plasma session under `docs/screenshots/`.*
-
-- **System Settings — Main Configuration Page:** `docs/screenshots/kcm-main.png` *(placeholder)*
-- **System Settings — Sensitivity & Thresholds:** `docs/screenshots/kcm-sensitivity.png` *(placeholder)*
-- **System Settings — Live Test Gestures Page:** `docs/screenshots/kcm-test-page.png` *(placeholder)*
 
 ---
 
 ## Features
 
-- **Native KWin Wayland Integration:** Pure declarative `KWin/Effect` (`org.kde.kwin` `SceneEffect`, `SwipeGestureHandler`, `PinchGestureHandler`) — zero `libkwin` C++ ABI coupling, survives Plasma updates without recompilation.
-- **Persistent KConfig Storage:** Native KConfigXT schema (`~/.config/kwinrc` group `[Effect-kde-gesture-plugin]`) with instant live reload via `reconfigureEffect`.
-- **Native KDE System Settings Module (`kcm_kde_gesture_plugin`):** Built with `KQuickConfigModule`, Qt 6, KF6, and Kirigami.
-- **Sensitivity & Debounce Controls:** Adjust swipe threshold (`30–100%`), pinch threshold (`30–100%`), and activation debounce (`50–1000 ms`).
-- **Live Gesture Testing Page:** Visually confirm recognized gestures in real time before saving.
-- **Opt-In Safe Custom Commands:** Dedicated D-Bus command runner (`kde-gesture-command-runner`), disabled by default, requires explicit UI confirmation, validates strictly, blocks shell interpreters/metacharacters, and never invokes `/bin/sh -c`.
-- **No Root Required:** Builds, installs, and uninstalls entirely under `~/.local/`.
+- **Custom 3- and 4-finger touchpad gestures** (swipes + 4-finger pinch in/out).
+- **Overrides conflicting KDE gestures** when the optional native KWin plugin (`kde_gesture_override`) is built (blocks built-in 3-finger horizontal desktop switching).
+- **Interactive Alt+Tab Task Switcher** with smooth finger-by-finger stepping, dedicated **Task switcher sensitivity**, and **end-stop clamping** (stops at the first/last window instead of looping).
+- **Windows-style context-aware Overview** (e.g. closing Overview cleanly on swipe down / minimize / maximize).
+- **Merged 4-finger vertical swipe** card in System Settings (`Volume` or `Brightness`) with smooth proportional control (`0.30 %/px`, direct PowerDevil `setBrightness` for brightness).
+- **Live configuration reload** via `KConfigBase::Notify` + `KConfigWatcher` (changes apply immediately on **Apply**, no restart needed).
+- **Simple, responsive Kirigami UI** with click-anywhere dropdowns (`wheelEnabled: false`), friendly labels, and a **Test Gestures** page.
+- **Opt-in safe custom commands** via a dedicated D-Bus runner (`kde-gesture-command-runner`) — disabled by default, no shell interpreter (`sh`/`bash`), strict argument validation.
+- **User-level install (`~/.local/`)** — no `sudo` required to build, install, or uninstall.
 
 ---
 
-## Supported Gestures & Default Actions
+## Default Gestures & Settings
 
-| Gesture ID | Touchpad Gesture | Default Action Type | Default Action Value | Invoked Plasma Action |
-|------------|------------------|---------------------|----------------------|-----------------------|
-| `swipe-3-left` | 3-finger swipe left | `WindowManagement` | `PreviousWindow` | `Walk Through Windows (Reverse)` |
-| `swipe-3-right` | 3-finger swipe right | `WindowManagement` | `NextWindow` | `Walk Through Windows` |
-| `swipe-3-up` | 3-finger swipe up | `KWinEffect` | `Overview` | `Overview` |
-| `swipe-3-down` | 3-finger swipe down | `KWinEffect` | `ShowDesktop` | `Show Desktop` |
-| `swipe-4-left` | 4-finger swipe left | `VirtualDesktop` | `Previous` | `Switch to Previous Desktop` |
-| `swipe-4-right` | 4-finger swipe right | `VirtualDesktop` | `Next` | `Switch to Next Desktop` |
-| `pinch-4-in` | 4-finger pinch in | `WindowManagement` | `Minimize` | `Window Minimize` |
-| `pinch-4-out` | 4-finger pinch out | `WindowManagement` | `Maximize` | `Window Maximize` |
+### Feel & Timing Defaults
+
+| Setting | Default | Config Key (`kwinrc`) |
+|---------|---------|-----------------------|
+| Swipe sensitivity | `50%` | `SwipeThreshold=65` |
+| Pinch sensitivity | `57%` | `PinchThreshold=60` |
+| Task switcher sensitivity | `14%` | `TaskSwitcherThreshold=90` |
+| Repeat delay | `150 ms` | `DebounceMs=150` |
+| Touchpad gestures | On | `Enabled=true` |
+| Apps & commands | Off | `AllowCustomCommands=false` |
+
+### Default Gesture Mappings
+
+| Gesture | Action Type | Default Action |
+|---------|-------------|----------------|
+| Three-finger swipe left | `WindowManagement` | `PreviousWindow` (interactive `Alt+Shift+Tab`) |
+| Three-finger swipe right | `WindowManagement` | `NextWindow` (interactive `Alt+Tab`) |
+| Three-finger swipe up | `KWinEffect` | `Overview` |
+| Three-finger swipe down | `WindowManagement` | `Minimize` |
+| Four-finger swipe left | `VirtualDesktop` | `Next` (natural direction) |
+| Four-finger swipe right | `VirtualDesktop` | `Previous` (natural direction) |
+| Four-finger vertical swipe (up / down) | `SystemControl` | `Brightness` (`BrightnessUp` / `BrightnessDown`) |
+| Four-finger pinch in | `WindowManagement` | `Maximize` |
+| Four-finger pinch out | `WindowManagement` | `Maximize` |
 
 ### Supported Action Types
 
-| `ActionType` | Behavior |
-|--------------|----------|
-| `WindowManagement` | `PreviousWindow`, `NextWindow`, `Minimize`, `Maximize` via `org.kde.kglobalaccel` |
-| `KWinEffect` | `Overview`, `ShowDesktop` via `org.kde.kglobalaccel`, or any toggleable KWin effect plugin ID via `org.kde.KWin /Effects` |
-| `VirtualDesktop` | `Previous`, `Next` via `org.kde.kglobalaccel` |
-| `Shortcut` | Any KWin global shortcut name (live-populated in the KCM from `org.kde.kglobalaccel /component/kwin`) |
-| `Command` | Opt-in validated local executable via `kde-gesture-command-runner` (`AllowCustomCommands=true` required) |
+| UI Label | `ActionType` | Available Values |
+|----------|--------------|------------------|
+| Window | `WindowManagement` | `PreviousWindow`, `NextWindow`, `Minimize`, `Maximize`, `Close` |
+| Desktop Effect | `KWinEffect` | `Overview`, `ShowDesktop` (or any effect ID) |
+| Virtual Desktop | `VirtualDesktop` | `Next`, `Previous` |
+| Volume / Brightness | `SystemControl` | `Volume`, `Brightness` (paired on 4-finger vertical), or `VolumeUp`, `VolumeDown`, `VolumeMute`, `BrightnessUp`, `BrightnessDown` |
+| Shortcut | `Shortcut` | Any KWin global shortcut name from `org.kde.kglobalaccel /component/kwin` |
+| App / Command | `Command` | Validated local executable path/command (requires enabling **Apps & commands**) |
 
 ---
 
-## Installation (No Root Required)
+## Dependencies
 
-### Quick Install via `install.sh`
+### Required (builds the QML effect, System Settings KCM, and command runner)
+
+| Dependency | Purpose |
+|------------|---------|
+| `cmake` (>= 3.16), `ninja` (or `make`), C++20/23 compiler | Build system and compiler |
+| Extra CMake Modules (`ECM` >= 6.0) | KDE CMake macros and install paths |
+| Qt 6 (`Core`, `DBus`, `Gui`, `Quick`, `Test` for `--test`) >= 6.6 | UI, D-Bus, and unit tests |
+| KDE Frameworks 6 (`Config`, `CoreAddons`, `I18n`, `KCMUtils`, `Package`) >= 6.0 | KConfig, KCM, translations, and packaging |
+| Runtime tools: `qdbus6` / `qdbus-qt6`, `kbuildsycoca6`, `kwriteconfig6`, `kpackagetool6` | Effect loading, config CLI, and KDE cache refresh |
+
+### Optional (recommended — builds native `kde_gesture_override.so`)
+
+| Dependency | Purpose |
+|------------|---------|
+| KWin 6 development package (`kwin` / `kwin-devel` / `kwin-dev` / `kwin6-devel`) | Enables `InputEventFilter` to override conflicting KDE gestures, run the interactive Task Switcher, and drive smooth brightness/volume |
+| Vulkan headers (`vulkan-headers` / `libvulkan-dev` / `Vulkan-Headers`) | Required by KWin's C++ headers during compilation |
+
+> **Important:** `kde_gesture_override.so` links against your system's `libkwin`. Whenever your distro upgrades **KWin** to a new version (e.g. `6.8.4` → `6.9.0`), re-run `./install.sh` once and log out/in. The KCM and command runner have zero `libkwin` dependency.
+
+---
+
+## Install Dependencies (by Distribution)
+
+### Arch Linux / Manjaro / EndeavourOS / CachyOS
 
 ```bash
-chmod +x install.sh
-./install.sh
+# Required
+sudo pacman -S --needed cmake ninja gcc extra-cmake-modules qt6-base qt6-declarative qt6-tools kconfig kcoreaddons ki18n kcmutils kpackage kservice
+
+# Optional (recommended for full override + Task Switcher)
+sudo pacman -S --needed kwin vulkan-headers
 ```
 
-To also run the automated QTest suite during installation:
+### Fedora / Nobara
 
 ```bash
+# Required
+sudo dnf install cmake ninja-build gcc-c++ extra-cmake-modules qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qttools kf6-kconfig-devel kf6-kcoreaddons-devel kf6-ki18n-devel kf6-kcmutils-devel kf6-kpackage-devel kf6-kservice
+
+# Optional (recommended for full override + Task Switcher)
+sudo dnf install kwin-devel vulkan-headers
+```
+
+### Ubuntu / Kubuntu / KDE neon / Debian
+
+```bash
+# Required
+sudo apt update && sudo apt install cmake ninja-build g++ extra-cmake-modules qt6-base-dev qt6-declarative-dev qt6-tools-dev-tools qdbus-qt6 libkf6config-dev libkf6coreaddons-dev libkf6i18n-dev libkf6kcmutils-dev libkf6package-dev libkf6config-bin libkf6service-bin
+
+# Optional (recommended for full override + Task Switcher)
+sudo apt install kwin-dev libvulkan-dev
+```
+
+### openSUSE Tumbleweed / Leap
+
+```bash
+# Required
+sudo zypper install cmake ninja gcc-c++ extra-cmake-modules qt6-base-devel qt6-declarative-devel qt6-tools-qdbus kf6-kconfig-devel kf6-kcoreaddons-devel kf6-ki18n-devel kf6-kcmutils-devel kf6-kpackage-devel kf6-kservice
+
+# Optional (recommended for full override + Task Switcher)
+sudo zypper install kwin6-devel vulkan-headers
+```
+
+### Void Linux
+
+```bash
+# Required
+sudo xbps-install -S cmake ninja gcc extra-cmake-modules qt6-base-devel qt6-declarative-devel qt6-tools kf6-kconfig-devel kf6-kcoreaddons-devel kf6-ki18n-devel kf6-kcmutils-devel kf6-kpackage-devel kf6-kservice
+
+# Optional (recommended for full override + Task Switcher)
+sudo xbps-install -S kwin-devel Vulkan-Headers
+```
+
+---
+
+## Quick Start (GitHub)
+
+> Replace `<YOUR_USERNAME>` with your GitHub username after pushing.
+
+```bash
+git clone https://github.com/<YOUR_USERNAME>/KDE-gesture-plugin.git
+cd KDE-gesture-plugin
+chmod +x install.sh
+
+# Optional: verify dependencies first (prints exact fix commands if anything is missing)
+./install.sh --check-deps
+
+# Build, run unit tests, and install into ~/.local (no sudo)
 ./install.sh --test
 ```
 
-Installed user-local files:
-- KWin effect: `~/.local/share/kwin/effects/kde-gesture-plugin/`
-- KCM plugin: `~/.local/lib/plugins/plasma/kcms/systemsettings/kcm_kde_gesture_plugin.so`
-- Desktop launcher: `~/.local/share/applications/kcm_kde_gesture_plugin.desktop`
-- Command runner: `~/.local/bin/kde-gesture-command-runner`
-- D-Bus service: `~/.local/share/dbus-1/services/org.kde.gestureplugin.CommandRunner.service`
+`install.sh` automatically detects your distribution, checks every required and optional dependency verbosely, prints the exact install command if anything is missing, builds in `Release` mode, installs under `~/.local/`, refreshes `kbuildsycoca6`, and clears `~/.cache/kwin/qmlcache/`.
 
-### Manual CMake Build & Test
+### After Installing
+
+1. **Log out of KDE Plasma and log back in once** so KWin loads the plugin cleanly.
+2. Open settings via **System Settings → Window Management → Touchpad Gestures (KDE Plugin)** or:
+   ```bash
+   kcmshell6 kcm_kde_gesture_plugin
+   ```
+3. *(Only if you skipped the optional native override plugin)* enable **KDE Gesture Plugin** under **System Settings → Window Management → Desktop Effects**, or run:
+   ```bash
+   kwriteconfig6 --file kwinrc --group Plugins --key kde-gesture-pluginEnabled true
+   qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect kde-gesture-plugin
+   ```
+
+*(On Fedora, use `qdbus-qt6` instead of `qdbus6` if needed.)*
+
+---
+
+## Manual CMake Build
 
 ```bash
-cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$HOME/.local" -DBUILD_TESTING=ON
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$HOME/.local" -DBUILD_TESTING=ON
 cmake --build build
 ctest --test-dir build --output-on-failure
 cmake --install build
 kbuildsycoca6 --noincremental
 ```
 
-### Enable & Open Settings
+## Updating After Pulling Changes or Upgrading KWin
 
-1. If upgrading from a previously loaded version, **log out and log back in once** (see QML Cache troubleshooting below).
-2. Enable **KDE Gesture Plugin** in **System Settings → Window Management → Desktop Effects**, or run:
-   ```bash
-   kwriteconfig6 --file kwinrc --group Plugins --key kde-gesture-pluginEnabled true
-   qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect kde-gesture-plugin
-   ```
-3. Open settings via **System Settings → Window Management → Touchpad Gestures (KDE Plugin)** or:
-   ```bash
-   kcmshell6 kcm_kde_gesture_plugin
-   ```
+```bash
+git pull
+./install.sh
+# Then log out and log back in once
+```
 
----
-
-## Uninstallation
+## Uninstalling
 
 ```bash
 ./install.sh --uninstall
 ```
 
-This unloads the effect, deletes `kde-gesture-pluginEnabled` from `kwinrc`, removes all installed files from `~/.local/`, clears `~/.cache/kwin/qmlcache/`, and refreshes `kbuildsycoca6`. User mappings in `[Effect-kde-gesture-plugin]` are preserved in case you reinstall later.
+This unloads the effect, removes plugin files from `~/.local/` (checking `lib`, `lib64`, and multiarch `lib/*-linux-gnu`), clears `~/.cache/kwin/qmlcache/`, and refreshes KDE caches. Your saved mappings in `~/.config/kwinrc` (`[Effect-kde-gesture-plugin]`) are preserved unless you delete that section manually.
 
 ---
 
 ## Troubleshooting
 
-### Updated QML code does not take effect (KWin QML Cache)
+### Live logs
 
-KWin caches compiled QML bytecode in **two** places:
-1. **On disk:** `~/.cache/kwin/qmlcache/`
-2. **In memory:** inside the running `kwin_wayland` process (`QQmlEngine` component cache)
+```bash
+journalctl --user -u plasma-kwin_wayland -f | grep "KDE-gesture-plugin"
+```
 
-Clearing only the disk cache and running `unloadEffect` / `loadEffect` will still execute the old version from RAM. **Full fix:**
+### Changes didn't apply / old code still runs in KWin
+
+KWin caches QML on disk (`~/.cache/kwin/qmlcache/`) and in RAM inside `kwin_wayland`. Run:
 
 ```bash
 qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect kde-gesture-plugin
 rm -rf ~/.cache/kwin/qmlcache/*
-# Log out of KDE Plasma and log back in once
-```
-
-After logging back in, confirm the active version:
-
-```bash
-qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect kde-gesture-plugin
-journalctl --user -u plasma-kwin_wayland -f | grep "KDE-gesture-plugin"
-```
-
-Expected line:
-```text
-KDE-gesture-plugin: Plugin loaded v1.0.0 (8 gesture recognizers, 8/8 actions enabled, ...)
+# Log out and log back in once
 ```
 
 ### KCM does not appear in System Settings
@@ -148,42 +228,44 @@ kbuildsycoca6 --noincremental
 kcmshell6 --list | grep kde_gesture
 ```
 
-If your session does not include `~/.local/lib/plugins` in `QT_PLUGIN_PATH`:
+If your distro doesn't include `~/.local/lib/plugins` (or `lib64/plugins`, `lib/x86_64-linux-gnu/plugins`) in `QT_PLUGIN_PATH`, add it in `~/.profile` and log back in. `install.sh` will automatically print the exact line if needed.
 
-```bash
-QT_PLUGIN_PATH="$HOME/.local/lib/plugins:${QT_PLUGIN_PATH}" kcmshell6 kcm_kde_gesture_plugin
-```
-
-### 3-finger horizontal swipe also switches virtual desktops
-
-KWin `6.8.4`'s declarative QML API cannot suppress built-in compositor gestures; both handlers fire concurrently. See [docs/architecture.md](docs/architecture.md) for trade-offs and the optional future C++ `InputEventFilter` design.
-
-### Hold gestures are unavailable
-
-Verified against `libkwin.so.6.8.4`: KWin's public QML API exposes only `SwipeGestureHandler` and `PinchGestureHandler` (no `HoldGestureHandler`).
-
-### Custom command does not run
-
-- Ensure **Custom commands** is toggled **on** in the KCM and confirmed in the security dialog (`AllowCustomCommands=true`).
-- Confirm the command has no shell metacharacters (`; & | \` $ ( ) < > \r \n`) and does not invoke a shell (`sh`, `bash`, `zsh`, etc.).
-- Check runner logs: `journalctl --user -f | grep "KDE-gesture-command-runner"`.
-
-### Recovery if an effect misbehaves
+### Emergency disable
 
 ```bash
 qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect kde-gesture-plugin
 kwriteconfig6 --file kwinrc --group Plugins --key kde-gesture-pluginEnabled false
 ```
 
+### Custom commands don't run
+
+- Turn on **Apps & commands** in System Settings and confirm the warning dialog (`AllowCustomCommands=true`).
+- Shell interpreters (`sh`, `bash`, `zsh`) and shell metacharacters (`; & | \` $ ( ) < >`) are blocked for safety.
+- Inspect runner logs: `journalctl --user -f | grep "KDE-gesture-command-runner"`.
+
 ---
+
+## Project Structure
+
+```text
+KDE-gesture-plugin/
+├── CMakeLists.txt            # Top-level CMake build (auto-enables native plugin if KWin dev found)
+├── install.sh                # Distro-independent user-level installer, dep checker & uninstaller
+├── effect/                   # Declarative QML KWin fallback effect (KConfigXT + ActionRegistry)
+├── kwin-plugin/              # Optional native C++ KWin InputEventFilter override plugin
+├── kcm/                      # Kirigami System Settings module (kcm_kde_gesture_plugin)
+├── command-runner/           # Opt-in D-Bus validated command executor (no shell)
+├── tests/                    # QTest automated tests
+└── docs/                     # Architecture, requirements, roadmap, and QA checklist
+```
 
 ## Documentation
 
-- [docs/architecture.md](docs/architecture.md) — Environment validation, KWin API research, architecture, and trade-offs.
-- [docs/requirements.md](docs/requirements.md) — Functional and non-functional requirements.
-- [docs/development-roadmap.md](docs/development-roadmap.md) — Complete Phase 0–7 development history.
-- [docs/testing-checklist.md](docs/testing-checklist.md) — Full manual QA checklist for `v1.0.0`.
+- [docs/architecture.md](docs/architecture.md)
+- [docs/requirements.md](docs/requirements.md)
+- [docs/development-roadmap.md](docs/development-roadmap.md)
+- [docs/testing-checklist.md](docs/testing-checklist.md)
 
-## Independence & License
+## License
 
-Independently authored by **Srikant Panda** under the **GPL-2.0-or-later** license. External projects (such as `gbytedev/kwin-gestures`) were studied strictly for architectural lessons and are neither copied nor used as runtime dependencies.
+**GPL-2.0-or-later** — independently authored by **Srikant Panda**.
