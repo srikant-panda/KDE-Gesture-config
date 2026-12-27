@@ -68,6 +68,7 @@ private:
     QString resolveSwipeGestureId(int fingers, SwipeAxis axis, qreal dx, qreal dy) const;
     QString resolvePinchGestureId(int fingers, qreal scale) const;
     qreal swipeMinDelta() const;
+    qreal taskSwitcherMinDelta() const;
     qreal swipeStepDelta() const;
     qreal systemPercentPerPixel() const;
     qreal pinchMinScaleDelta() const;
@@ -103,6 +104,7 @@ private:
     bool m_pluginEnabled = true;
     bool m_allowCustomCommands = false;
     int m_swipeThresholdPercent = 55;
+    int m_taskSwitcherThresholdPercent = 55;
     int m_pinchThresholdPercent = 60;
     int m_debounceMs = 150;
     QHash<QString, GestureRule> m_rules;

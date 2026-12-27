@@ -106,6 +106,7 @@ GestureOverrideFilter::GestureOverrideFilter()
                              qInfo() << "KDE-gesture-plugin: Override filter reloaded configuration"
                                      << "(enabled=" << m_pluginEnabled
                                      << "swipeThreshold=" << m_swipeThresholdPercent << "%"
+                                     << "taskSwitcherThreshold=" << m_taskSwitcherThresholdPercent << "%"
                                      << "pinchThreshold=" << m_pinchThresholdPercent << "%"
                                      << "debounce=" << m_debounceMs << "ms)";
                          }
@@ -130,6 +131,7 @@ void GestureOverrideFilter::reloadConfig()
     m_pluginEnabled = group.readEntry(QStringLiteral("Enabled"), true);
     m_allowCustomCommands = group.readEntry(QStringLiteral("AllowCustomCommands"), false);
     m_swipeThresholdPercent = std::clamp(group.readEntry(QStringLiteral("SwipeThreshold"), 55), 30, 100);
+    m_taskSwitcherThresholdPercent = std::clamp(group.readEntry(QStringLiteral("TaskSwitcherThreshold"), 55), 30, 100);
     m_pinchThresholdPercent = std::clamp(group.readEntry(QStringLiteral("PinchThreshold"), 60), 30, 100);
     m_debounceMs = std::clamp(group.readEntry(QStringLiteral("DebounceMs"), 150), 50, 1000);
 
@@ -205,9 +207,14 @@ qreal GestureOverrideFilter::swipeMinDelta() const
     return kBaseSwipeDelta * (static_cast<qreal>(m_swipeThresholdPercent) / 100.0);
 }
 
+qreal GestureOverrideFilter::taskSwitcherMinDelta() const
+{
+    return kBaseSwipeDelta * (static_cast<qreal>(m_taskSwitcherThresholdPercent) / 100.0);
+}
+
 qreal GestureOverrideFilter::swipeStepDelta() const
 {
-    return std::max<qreal>(22.0, swipeMinDelta() * 0.55);
+    return std::max<qreal>(14.0, taskSwitcherMinDelta() * 0.55);
 }
 
 qreal GestureOverrideFilter::systemPercentPerPixel() const
@@ -605,23 +612,24 @@ bool GestureOverrideFilter::swipeGestureUpdate(PointerSwipeGestureUpdateEvent *e
         const qreal travel = (m_swipeAxis == SwipeAxis::Horizontal)
             ? std::abs(m_swipeDelta.x())
             : std::abs(m_swipeDelta.y());
-        if (travel >= swipeMinDelta()) {
-            const QString id = resolveSwipeGestureId(m_activeSwipeFingers, m_swipeAxis, m_swipeDelta.x(), m_swipeDelta.y());
-            if (!id.isEmpty()) {
-                if (m_swipeAxis == SwipeAxis::Horizontal && isWindowSwitcherGesture(id) && !isOverviewActive()) {
-                    const auto it = m_rules.constFind(id);
-                    const bool forward = (it != m_rules.constEnd() && it->actionValue == QLatin1String("NextWindow"));
-                    const QString label = (it != m_rules.constEnd()) ? it->label : id;
-                    if (beginOrStepTabBox(forward, label)) {
-                        qInfo().noquote() << QStringLiteral("KDE-gesture-plugin: %1 detected").arg(label);
-                        m_swipeFired = true;
-                        m_tabBoxStepAccum = 0.0;
-                        return true;
-                    }
+        const QString id = resolveSwipeGestureId(m_activeSwipeFingers, m_swipeAxis, m_swipeDelta.x(), m_swipeDelta.y());
+        const bool isTaskSwitcher = (!id.isEmpty() && m_swipeAxis == SwipeAxis::Horizontal
+                                     && isWindowSwitcherGesture(id) && !isOverviewActive());
+        const qreal minTravel = isTaskSwitcher ? taskSwitcherMinDelta() : swipeMinDelta();
+        if (!id.isEmpty() && travel >= minTravel) {
+            if (isTaskSwitcher) {
+                const auto it = m_rules.constFind(id);
+                const bool forward = (it != m_rules.constEnd() && it->actionValue == QLatin1String("NextWindow"));
+                const QString label = (it != m_rules.constEnd()) ? it->label : id;
+                if (beginOrStepTabBox(forward, label)) {
+                    qInfo().noquote() << QStringLiteral("KDE-gesture-plugin: %1 detected").arg(label);
+                    m_swipeFired = true;
+                    m_tabBoxStepAccum = 0.0;
+                    return true;
                 }
-                m_swipeFired = true;
-                dispatchGesture(id);
             }
+            m_swipeFired = true;
+            dispatchGesture(id);
         }
     }
 

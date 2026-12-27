@@ -106,6 +106,7 @@ QtObject {
     property bool pluginEnabled: true
     property bool allowCustomCommands: false
     property real swipeThreshold: 0.55
+    property real taskSwitcherThreshold: 0.55
     property real pinchThreshold: 0.60
     property int debounceMs: 150
     property var _lookup: ({})
@@ -182,6 +183,7 @@ QtObject {
         let globalEnabled = true;
         let commandsAllowed = false;
         let nextSwipeThreshold = 0.55;
+        let nextTaskSwitcherThreshold = 0.55;
         let nextPinchThreshold = 0.60;
         let nextDebounceMs = 150;
 
@@ -196,6 +198,7 @@ QtObject {
             globalEnabled = _readBool("Enabled", true);
             commandsAllowed = _readBool("AllowCustomCommands", false);
             nextSwipeThreshold = _readClampedInt("SwipeThreshold", 55, 30, 100) / 100.0;
+            nextTaskSwitcherThreshold = _readClampedInt("TaskSwitcherThreshold", 55, 30, 100) / 100.0;
             nextPinchThreshold = _readClampedInt("PinchThreshold", 60, 30, 100) / 100.0;
             nextDebounceMs = _readClampedInt("DebounceMs", 150, 50, 1000);
 
@@ -269,6 +272,7 @@ QtObject {
         pluginEnabled = globalEnabled;
         allowCustomCommands = commandsAllowed;
         swipeThreshold = nextSwipeThreshold;
+        taskSwitcherThreshold = nextTaskSwitcherThreshold;
         pinchThreshold = nextPinchThreshold;
         debounceMs = nextDebounceMs;
         _lookup = map;

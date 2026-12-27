@@ -42,6 +42,7 @@ private Q_SLOTS:
         QVERIFY(xml.contains(QStringLiteral("name=\"SchemaVersion\"")));
         QVERIFY(xml.contains(QStringLiteral("name=\"Enabled\"")));
         QVERIFY(xml.contains(QStringLiteral("name=\"SwipeThreshold\"")));
+        QVERIFY(xml.contains(QStringLiteral("name=\"TaskSwitcherThreshold\"")));
         QVERIFY(xml.contains(QStringLiteral("name=\"PinchThreshold\"")));
         QVERIFY(xml.contains(QStringLiteral("name=\"DebounceMs\"")));
         QVERIFY(xml.contains(QStringLiteral("name=\"AllowCustomCommands\"")));
@@ -78,6 +79,7 @@ private Q_SLOTS:
         QCOMPARE(registry->property("mappingCount").toInt(), 10);
         QCOMPARE(registry->property("enabledCount").toInt(), 10);
         QCOMPARE(registry->property("swipeThreshold").toDouble(), 0.55);
+        QCOMPARE(registry->property("taskSwitcherThreshold").toDouble(), 0.55);
         QCOMPARE(registry->property("pinchThreshold").toDouble(), 0.60);
         QCOMPARE(registry->property("debounceMs").toInt(), 150);
 
@@ -100,6 +102,7 @@ private Q_SLOTS:
         cfg.insert(QStringLiteral("Enabled"), true);
         cfg.insert(QStringLiteral("AllowCustomCommands"), true);
         cfg.insert(QStringLiteral("SwipeThreshold"), 5);      // clamped to 30%
+        cfg.insert(QStringLiteral("TaskSwitcherThreshold"), 10); // clamped to 30%
         cfg.insert(QStringLiteral("PinchThreshold"), 200);   // clamped to 100%
         cfg.insert(QStringLiteral("DebounceMs"), 10);        // clamped to 50
         cfg.insert(QStringLiteral("Pinch4InEnabled"), false);
@@ -114,6 +117,7 @@ private Q_SLOTS:
         QCOMPARE(registry->property("enabledCount").toInt(), 9);
         QCOMPARE(registry->property("allowCustomCommands").toBool(), true);
         QCOMPARE(registry->property("swipeThreshold").toDouble(), 0.30);
+        QCOMPARE(registry->property("taskSwitcherThreshold").toDouble(), 0.30);
         QCOMPARE(registry->property("pinchThreshold").toDouble(), 1.00);
         QCOMPARE(registry->property("debounceMs").toInt(), 50);
 

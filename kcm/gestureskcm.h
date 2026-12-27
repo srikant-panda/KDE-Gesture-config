@@ -31,6 +31,7 @@ class GesturesKcm : public KQuickConfigModule
 
     Q_PROPERTY(bool pluginEnabled READ pluginEnabled WRITE setPluginEnabled NOTIFY pluginEnabledChanged)
     Q_PROPERTY(int swipeThreshold READ swipeThreshold WRITE setSwipeThreshold NOTIFY thresholdsChanged)
+    Q_PROPERTY(int taskSwitcherThreshold READ taskSwitcherThreshold WRITE setTaskSwitcherThreshold NOTIFY thresholdsChanged)
     Q_PROPERTY(int pinchThreshold READ pinchThreshold WRITE setPinchThreshold NOTIFY thresholdsChanged)
     Q_PROPERTY(int debounceMs READ debounceMs WRITE setDebounceMs NOTIFY thresholdsChanged)
     Q_PROPERTY(bool allowCustomCommands READ allowCustomCommands WRITE setAllowCustomCommands NOTIFY allowCustomCommandsChanged)
@@ -50,6 +51,9 @@ public:
 
     int swipeThreshold() const;
     void setSwipeThreshold(int percent);
+
+    int taskSwitcherThreshold() const;
+    void setTaskSwitcherThreshold(int percent);
 
     int pinchThreshold() const;
     void setPinchThreshold(int percent);
@@ -114,6 +118,8 @@ private:
     bool m_pluginEnabled = true;
     int m_savedSwipeThreshold = 100;
     int m_swipeThreshold = 100;
+    int m_savedTaskSwitcherThreshold = 55;
+    int m_taskSwitcherThreshold = 55;
     int m_savedPinchThreshold = 60;
     int m_pinchThreshold = 60;
     int m_savedDebounceMs = 150;
