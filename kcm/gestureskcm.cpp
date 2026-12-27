@@ -563,7 +563,7 @@ void GesturesKcm::rebuildStateFromDefaults()
 {
     m_pluginEnabled = true;
     m_swipeThreshold = 65;
-    m_taskSwitcherThreshold = 90;
+    m_taskSwitcherThreshold = 65;
     m_pinchThreshold = 60;
     m_debounceMs = 150;
     m_allowCustomCommands = false;
@@ -582,7 +582,7 @@ void GesturesKcm::load()
 
     m_pluginEnabled = group.readEntry(QStringLiteral("Enabled"), true);
     m_swipeThreshold = std::clamp(group.readEntry(QStringLiteral("SwipeThreshold"), 65), 30, 100);
-    m_taskSwitcherThreshold = std::clamp(group.readEntry(QStringLiteral("TaskSwitcherThreshold"), 90), 30, 100);
+    m_taskSwitcherThreshold = std::clamp(group.readEntry(QStringLiteral("TaskSwitcherThreshold"), 65), 30, 100);
     m_pinchThreshold = std::clamp(group.readEntry(QStringLiteral("PinchThreshold"), 60), 30, 100);
     m_debounceMs = std::clamp(group.readEntry(QStringLiteral("DebounceMs"), 150), 50, 1000);
     m_allowCustomCommands = group.readEntry(QStringLiteral("AllowCustomCommands"), false);
@@ -685,7 +685,7 @@ void GesturesKcm::updateDirtyState()
 
     bool isDefault = m_pluginEnabled
         && (m_swipeThreshold == 65)
-        && (m_taskSwitcherThreshold == 90)
+        && (m_taskSwitcherThreshold == 65)
         && (m_pinchThreshold == 60)
         && (m_debounceMs == 150)
         && !m_allowCustomCommands;

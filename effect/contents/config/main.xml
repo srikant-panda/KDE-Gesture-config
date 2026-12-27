@@ -21,7 +21,7 @@
         </entry>
         <entry name="TaskSwitcherThreshold" type="Int">
             <label>Task switcher swipe threshold percentage of base swipe delta (30-100; lower is more sensitive)</label>
-            <default>90</default>
+            <default>65</default>
             <min>30</min>
             <max>100</max>
         </entry>

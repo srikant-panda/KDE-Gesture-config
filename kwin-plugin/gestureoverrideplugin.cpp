@@ -131,7 +131,7 @@ void GestureOverrideFilter::reloadConfig()
     m_pluginEnabled = group.readEntry(QStringLiteral("Enabled"), true);
     m_allowCustomCommands = group.readEntry(QStringLiteral("AllowCustomCommands"), false);
     m_swipeThresholdPercent = std::clamp(group.readEntry(QStringLiteral("SwipeThreshold"), 65), 30, 100);
-    m_taskSwitcherThresholdPercent = std::clamp(group.readEntry(QStringLiteral("TaskSwitcherThreshold"), 90), 30, 100);
+    m_taskSwitcherThresholdPercent = std::clamp(group.readEntry(QStringLiteral("TaskSwitcherThreshold"), 65), 30, 100);
     m_pinchThresholdPercent = std::clamp(group.readEntry(QStringLiteral("PinchThreshold"), 60), 30, 100);
     m_debounceMs = std::clamp(group.readEntry(QStringLiteral("DebounceMs"), 150), 50, 1000);
 

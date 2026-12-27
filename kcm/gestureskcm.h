@@ -118,8 +118,8 @@ private:
     bool m_pluginEnabled = true;
     int m_savedSwipeThreshold = 65;
     int m_swipeThreshold = 65;
-    int m_savedTaskSwitcherThreshold = 90;
-    int m_taskSwitcherThreshold = 90;
+    int m_savedTaskSwitcherThreshold = 65;
+    int m_taskSwitcherThreshold = 65;
     int m_savedPinchThreshold = 60;
     int m_pinchThreshold = 60;
     int m_savedDebounceMs = 150;
