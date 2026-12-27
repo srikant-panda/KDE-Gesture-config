@@ -190,7 +190,7 @@ qreal GestureOverrideFilter::swipeMinDelta() const
 
 qreal GestureOverrideFilter::swipeStepDelta() const
 {
-    return std::max<qreal>(28.0, swipeMinDelta() * 0.75);
+    return std::max<qreal>(22.0, swipeMinDelta() * 0.55);
 }
 
 qreal GestureOverrideFilter::systemStepDelta() const
@@ -268,13 +268,15 @@ bool GestureOverrideFilter::beginOrStepTabBox(bool forward, const QString &label
         tabBox->setMode(TabBoxWindowsMode);
         tabBox->reset(false);
         tabBox->nextPrev(forward);
+        // Call show() ONLY once when opening the session: calling show() again
+        // while m_displayRefCount > 0 sets m_isShown = false in KWin 6.8.4 and
+        // permanently leaks m_displayRefCount (hiding even physical Alt+Tab).
         tabBox->show();
         m_tabBoxSession = true;
         qInfo().noquote() << QStringLiteral("KDE-gesture-plugin: Task Switcher shown (%1) for %2")
                                  .arg(forward ? QStringLiteral("Alt+Tab") : QStringLiteral("Alt+Shift+Tab"), label);
     } else {
         tabBox->nextPrev(forward);
-        tabBox->show();
         qInfo().noquote() << QStringLiteral("KDE-gesture-plugin: Task Switcher step (%1) for %2")
                                  .arg(forward ? QStringLiteral("Alt+Tab") : QStringLiteral("Alt+Shift+Tab"), label);
     }
