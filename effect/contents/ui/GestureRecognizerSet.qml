@@ -21,8 +21,15 @@ Item {
 
     // Suppress back-to-back duplicate activations caused by driver/touchpad bounce.
     // KWin's own thresholds (SwipeGesture::s_minimumDelta = 200 and
-    // PinchGesture::s_minimumScaleDelta = 0.2) reject small accidental movements.
+    // PinchGesture::s_minimumScaleDelta = 0.2) bound maximum travel distance.
     property int debounceMs: 150
+
+    // Normalized activation thresholds in [0.3, 1.0].
+    // 1.0 preserves KWin's native release-time trigger (onActivated).
+    // Values < 1.0 trigger early as soon as progress reaches the threshold
+    // (once per gesture, latched until activated/cancelled).
+    property real swipeThreshold: 1.0
+    property real pinchThreshold: 1.0
 
     // Declarative gesture definitions (device, type, fingers, direction, id, label).
     // No actions are attached to gesture recognizers.
@@ -155,13 +162,30 @@ Item {
 
         delegate: KWinComponents.SwipeGestureHandler {
             required property var modelData
+            property bool _firedEarly: false
 
             deviceType: KWinComponents.SwipeGestureHandler.Device.Touchpad
             fingerCount: modelData.fingers
             direction: modelData.direction
 
-            onActivated: root._handleActivated(modelData.id, modelData.label)
-            onCancelled: root._handleCancelled(modelData.id, modelData.label)
+            onProgressChanged: {
+                if (root.swipeThreshold < 1.0 && !_firedEarly && progress >= root.swipeThreshold) {
+                    _firedEarly = true;
+                    root._handleActivated(modelData.id, modelData.label);
+                }
+            }
+
+            onActivated: {
+                if (!_firedEarly) {
+                    root._handleActivated(modelData.id, modelData.label);
+                }
+                _firedEarly = false;
+            }
+
+            onCancelled: {
+                _firedEarly = false;
+                root._handleCancelled(modelData.id, modelData.label);
+            }
         }
     }
 
@@ -171,12 +195,29 @@ Item {
 
         delegate: KWinComponents.PinchGestureHandler {
             required property var modelData
+            property bool _firedEarly: false
 
             fingerCount: modelData.fingers
             direction: modelData.direction
 
-            onActivated: root._handleActivated(modelData.id, modelData.label)
-            onCancelled: root._handleCancelled(modelData.id, modelData.label)
+            onProgressChanged: {
+                if (root.pinchThreshold < 1.0 && !_firedEarly && progress >= root.pinchThreshold) {
+                    _firedEarly = true;
+                    root._handleActivated(modelData.id, modelData.label);
+                }
+            }
+
+            onActivated: {
+                if (!_firedEarly) {
+                    root._handleActivated(modelData.id, modelData.label);
+                }
+                _firedEarly = false;
+            }
+
+            onCancelled: {
+                _firedEarly = false;
+                root._handleCancelled(modelData.id, modelData.label);
+            }
         }
     }
 }

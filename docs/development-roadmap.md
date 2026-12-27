@@ -2,7 +2,7 @@
 
 - **Project:** KDE-gesture-plugin
 - **Developer:** Srikant Panda
-- **Current Status:** Phase 5 (Native Kirigami KCM `kcm_kde_gesture_plugin`, `v0.5.0`) implemented, compiled warning-free, installed user-locally, and verified via `kcmshell6`; awaiting approval for Phase 6 (live gesture testing/preview in UI & polish).
+- **Current Status:** Phase 6 (`v0.6.0` — Sensitivity & thresholds, Test Gestures UI, and safe validated custom command runner) implemented, compiled warning-free, and verified; awaiting final approval.
 
 ---
 
@@ -75,7 +75,18 @@
 
 ---
 
-## Phase 6 — Live Preview, Polish, Edge Cases & Packaging
+## Phase 6 — Advanced Features & Refinement *(Implemented — `v0.6.0`)*
+**Goal:** Add sensitivity/threshold controls, live gesture testing UI, safe custom commands, and verify hold gesture support.
+
+- Added `SwipeThreshold` (`30–100%`), `PinchThreshold` (`30–100%`), `DebounceMs` (`50–1000 ms`), and `AllowCustomCommands` (`false` default) to KConfigXT (`SchemaVersion = 2`), `GestureRecognizerSet.qml`, `ActionRegistry.qml`, `ActionExecutor.qml`, and KCM sliders.
+- Verified directly against `libkwin.so.6.8.4` that `HoldGestureHandler` does **not** exist in KWin's QML API (only `SwipeGestureHandler` and `PinchGestureHandler`); hold gestures require an optional future C++ `KWin::Plugin` using `InputEventFilter`/`InputEventSpy` plus `vulkan-headers`.
+- Added `kcm/ui/TestPage.qml` providing live visual gesture detection feedback via read-only `journalctl --user -u plasma-kwin_wayland -n 0 -f -o cat` while the page is open.
+- Added `command-runner/` (`kde-gesture-command-runner`, D-Bus activated) with shared `CommandValidator`: disabled by default, explicit `Kirigami.PromptDialog` confirmation, accepts only a known `gestureId`, re-reads `kwinrc` directly, blocks shell metacharacters and direct shells (`sh`/`bash`/etc.), and runs `QProcess::startDetached` with zero shell interpretation.
+- Verified 5/5 security rejection/allow tests, zero `libkwin` linkage (`ldd`), warning-free builds, warning-free offscreen KCM load, and dynamic `v0.6.0` threshold reload in isolated `kwin_wayland --virtual`.
+
+---
+
+## Optional Future — Polish & Native C++ `InputEventFilter` Backend
 **Goal:** Production-grade reliability and distribution readiness.
 
 - Optional advanced actions: curated `dbus_call` support, touchscreen swipe toggle, per-application conditional dispatch (`Workspace.activeWindow.resourceClass`).

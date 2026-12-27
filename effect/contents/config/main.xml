@@ -7,11 +7,33 @@
     <group name="">
         <entry name="SchemaVersion" type="Int">
             <label>Configuration schema version</label>
-            <default>1</default>
+            <default>2</default>
         </entry>
         <entry name="Enabled" type="Bool">
             <label>Enable gesture action execution</label>
             <default>true</default>
+        </entry>
+        <entry name="SwipeThreshold" type="Int">
+            <label>Swipe activation threshold percentage of KWin minimum delta (30-100)</label>
+            <default>100</default>
+            <min>30</min>
+            <max>100</max>
+        </entry>
+        <entry name="PinchThreshold" type="Int">
+            <label>Pinch activation threshold percentage of KWin minimum scale delta (30-100)</label>
+            <default>100</default>
+            <min>30</min>
+            <max>100</max>
+        </entry>
+        <entry name="DebounceMs" type="Int">
+            <label>Minimum delay in milliseconds between repeated gesture activations</label>
+            <default>150</default>
+            <min>50</min>
+            <max>1000</max>
+        </entry>
+        <entry name="AllowCustomCommands" type="Bool">
+            <label>Allow executing validated user-confirmed custom commands</label>
+            <default>false</default>
         </entry>
 
         <!-- Three-finger swipe left -->

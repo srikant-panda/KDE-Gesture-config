@@ -109,6 +109,8 @@ Item {
                 _executeKWinEffect(actionValue, gestureLabel);
             } else if (actionType === "Shortcut") {
                 _invokeKWinShortcut(actionValue, "Shortcut(" + actionValue + ") [" + gestureLabel + "]");
+            } else if (actionType === "Command") {
+                _executeCommand(gestureId, gestureLabel);
             } else {
                 console.warn("KDE-gesture-plugin: Unsupported actionType:", actionType, "for", gestureLabel);
             }
@@ -157,6 +159,23 @@ Item {
         }
 
         console.warn("KDE-gesture-plugin: Unsupported KWinEffect value:", value, "for", label);
+    }
+
+    function _executeCommand(gestureId, label) {
+        if (!registry.allowCustomCommands) {
+            console.warn("KDE-gesture-plugin: Custom command execution disabled (AllowCustomCommands=false); ignoring", label);
+            return;
+        }
+        // Only send the gestureId over D-Bus; the command runner re-reads kwinrc
+        // itself and validates strictly with no shell interpreter.
+        _invokeDBus(
+            "org.kde.gestureplugin.CommandRunner",
+            "/CommandRunner",
+            "org.kde.gestureplugin.CommandRunner",
+            "ExecuteGestureCommand",
+            [gestureId],
+            "Command(" + gestureId + ") [" + label + "]"
+        );
     }
 
     function _invokeKWinShortcut(shortcutName, description) {

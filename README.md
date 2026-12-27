@@ -9,7 +9,7 @@ An independent, native KWin gesture customization plugin for **KDE Plasma 6 (Way
 - **Languages:** QML and C++
 - **UI framework:** Qt 6 and Kirigami
 - **Build system:** CMake and Extra CMake Modules (ECM)
-- **Status:** Phase 5 complete (Native KDE System Settings Kirigami KCM `kcm_kde_gesture_plugin` + KConfig-backed effect `v0.5.0`, zero `libkwin` ABI coupling)
+- **Status:** Phase 6 complete (`v0.6.0` — Sensitivity & thresholds, live Test Gestures page in KCM, and strictly validated opt-in custom command runner; hold gestures documented as unsupported in KWin `6.8.4` QML API)
 
 ## Project Objective
 
@@ -59,9 +59,13 @@ See [docs/architecture.md](docs/architecture.md) for full details and trade-offs
 - [docs/requirements.md](docs/requirements.md) — Functional, non-functional, configuration, UI, compatibility, and safety requirements.
 - [docs/development-roadmap.md](docs/development-roadmap.md) — Phased implementation roadmap with entry/exit criteria and verification checkpoints.
 
-## Build, Install & Usage (Phase 5 — v0.5.0)
+## Build, Install & Usage (Phase 6 — v0.6.0)
 
-Phase 5 adds the native KDE System Settings module (**`kcm_kde_gesture_plugin`**) built with **C++ (`KQuickConfigModule`), Qt 6, KF6, and Kirigami** (zero `libkwin` dependency). It also adds `"Shortcut"` as a fourth supported `ActionType` in `ActionRegistry.qml` and `ActionExecutor.qml` (invoking `org.kde.kglobalaccel /component/kwin invokeShortcut`).
+Phase 6 adds:
+- **Sensitivity & thresholds** (`SwipeThreshold` `30–100%`, `PinchThreshold` `30–100%`, `DebounceMs` `50–1000 ms`) in KConfigXT, `GestureRecognizerSet.qml`, `ActionExecutor.qml`, and KCM sliders.
+- **Live "Test Gestures" page** (`kcm/ui/TestPage.qml`) reading live detections from `journalctl --user -u plasma-kwin_wayland` strictly while open.
+- **Opt-in safe custom commands** (`ActionType = Command`) via `kde-gesture-command-runner` (D-Bus activated, **disabled by default**, explicit KCM security confirmation dialog, no shell interpreter, no arbitrary D-Bus command strings).
+- **Hold gestures investigation:** Verified directly against `libkwin.so.6.8.4` that KWin's QML API exposes only `SwipeGestureHandler` and `PinchGestureHandler` (`HoldGestureHandler` does **not** exist in QML; hold events exist only in C++ `InputEventFilter`/`InputEventSpy`, which requires `libkwin` ABI coupling and `vulkan-headers`).
 
 ### Build & User-Local Installation (No Root)
 
@@ -76,29 +80,25 @@ Installed locations:
 - **KWin effect:** `~/.local/share/kwin/effects/kde-gesture-plugin/`
 - **KCM plugin:** `~/.local/lib/plugins/plasma/kcms/systemsettings/kcm_kde_gesture_plugin.so`
 - **Desktop launcher:** `~/.local/share/applications/kcm_kde_gesture_plugin.desktop`
+- **Command runner:** `~/.local/bin/kde-gesture-command-runner`
+- **D-Bus activation file:** `~/.local/share/dbus-1/services/org.kde.gestureplugin.CommandRunner.service`
 
-### Access the KCM in System Settings
+### Access the KCM & Test Gestures Page
 
+- **System Settings:** **System Settings → Window Management → Touchpad Gestures (KDE Plugin)**
 - **Standalone:**
   ```bash
   kcmshell6 kcm_kde_gesture_plugin
   ```
-- **Inside KDE System Settings:**
-  Open **System Settings → Window Management → Touchpad Gestures (KDE Plugin)** (or search `"Touchpad Gestures"` in System Settings).
-- **If a session doesn't have `~/.local/lib/plugins` in `QT_PLUGIN_PATH`:**
-  ```bash
-  QT_PLUGIN_PATH="$HOME/.local/lib/plugins:${QT_PLUGIN_PATH}" kcmshell6 kcm_kde_gesture_plugin
-  ```
+- Click **Test Gestures** in the top action bar to monitor live detections from KWin before saving changes.
 
-### Features in the KCM
+### Custom Command Security Model
 
-- Master **Enable gesture actions** toggle (`Enabled` in `~/.config/kwinrc` `[Effect-kde-gesture-plugin]`).
-- All 8 gestures listed with per-gesture Enable/Disable switch, **Action type** selector (`WindowManagement`, `KWinEffect`, `VirtualDesktop`, `Shortcut`), and editable **Action value** combo box (populated with verified presets, including live `org.kde.kglobalaccel` KWin shortcut names for `Shortcut`).
-- **Reset to Defaults** button restoring all 8 gestures and the master switch to Phase 3 defaults.
-- **Apply** writes `~/.config/kwinrc` and immediately triggers `org.kde.kwin.Effects.reconfigureEffect("kde-gesture-plugin")` for live reload without restarting KWin.
-- Warning banner if the `kde-gesture-plugin` effect is not currently loaded.
+- `AllowCustomCommands` defaults to `false` in `kwinrc`.
+- Enabling it in the KCM displays a confirmation prompt (`Kirigami.PromptDialog`).
+- The D-Bus service (`org.kde.gestureplugin.CommandRunner`) accepts **only** a known `gestureId` (never an arbitrary command string), re-reads `~/.config/kwinrc` itself, rejects shell metacharacters (`; & | \` $ ( ) < > \r \n`) and direct shell interpreters (`sh`, `bash`, `zsh`, etc.), verifies the executable exists, and invokes `QProcess::startDetached(program, args)` with zero shell interpretation.
 
-### Mandatory QML Cache-Clearing & Upgrade Procedure (Effect `v0.5.0`)
+### Mandatory QML Cache-Clearing & Upgrade Procedure (Effect `v0.6.0`)
 
 ```bash
 grep '"Version"' ~/.local/share/kwin/effects/kde-gesture-plugin/metadata.json
@@ -107,11 +107,11 @@ rm -rf ~/.cache/kwin/qmlcache/*
 # Log out and log back in once if upgrading from an earlier loaded effect version
 ```
 
-### Configuration File & Schema
+### Configuration File & Schema (`SchemaVersion = 2`)
 
 - **File:** `~/.config/kwinrc`
 - **Group:** `[Effect-kde-gesture-plugin]`
-- **Global keys:** `SchemaVersion` (`Int`, default `1`), `Enabled` (`Bool`, default `true`), `CustomMappings` (`String`, optional JSON array override)
+- **Global keys:** `SchemaVersion` (`2`), `Enabled` (`true`), `SwipeThreshold` (`100`), `PinchThreshold` (`100`), `DebounceMs` (`150`), `AllowCustomCommands` (`false`), `CustomMappings` (`""`)
 - **Per-gesture keys** (`<Prefix>Enabled`, `<Prefix>ActionType`, `<Prefix>ActionValue`):
 
 | Gesture ID | Config Prefix | Default `Enabled` | Default `ActionType` | Default `ActionValue` | Invoked Target |
@@ -125,6 +125,8 @@ rm -rf ~/.cache/kwin/qmlcache/*
 | `pinch-4-in` | `Pinch4In` | `true` | `WindowManagement` | `Minimize` | `Window Minimize` |
 | `pinch-4-out` | `Pinch4Out` | `true` | `WindowManagement` | `Maximize` | `Window Maximize` |
 
+Supported `ActionType` values: `WindowManagement`, `KWinEffect`, `VirtualDesktop`, `Shortcut`, `Command`.
+
 ### Enable, Disable & Uninstall
 
 ```bash
@@ -136,12 +138,14 @@ qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect kde-gesture-plugin
 kwriteconfig6 --file kwinrc --group Plugins --key kde-gesture-pluginEnabled false
 qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect kde-gesture-plugin
 
-# Uninstall effect and KCM
+# Uninstall effect, KCM, and command runner
 qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect kde-gesture-plugin
 kwriteconfig6 --file kwinrc --group Plugins --key kde-gesture-pluginEnabled --delete
 kpackagetool6 --type KWin/Effect --remove kde-gesture-plugin
 rm -f ~/.local/lib/plugins/plasma/kcms/systemsettings/kcm_kde_gesture_plugin.so \
-      ~/.local/share/applications/kcm_kde_gesture_plugin.desktop
+      ~/.local/share/applications/kcm_kde_gesture_plugin.desktop \
+      ~/.local/bin/kde-gesture-command-runner \
+      ~/.local/share/dbus-1/services/org.kde.gestureplugin.CommandRunner.service
 kbuildsycoca6 --noincremental
 ```
 

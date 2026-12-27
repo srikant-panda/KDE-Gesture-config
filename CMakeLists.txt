@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(KDE-gesture-plugin VERSION 0.5.0 LANGUAGES CXX)
+project(KDE-gesture-plugin VERSION 0.6.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -38,5 +38,9 @@ kpackage_install_package(effect kde-gesture-plugin effects kwin)
 # Standalone Kirigami KCM -> ${KDE_INSTALL_PLUGINDIR}/plasma/kcms/systemsettings/
 # (Links only Qt 6 and KF6; no libkwin dependency.)
 add_subdirectory(kcm)
+
+# Opt-in validated command runner -> ${KDE_INSTALL_BINDIR}/kde-gesture-command-runner
+# (D-Bus activated; AllowCustomCommands defaults to false; no shell interpreter.)
+add_subdirectory(command-runner)
 
 feature_summary(WHAT ALL INCLUDE_QUIET_PACKAGES FATAL_ON_MISSING_REQUIRED_PACKAGES)

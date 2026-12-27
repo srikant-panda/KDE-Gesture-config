@@ -15,11 +15,16 @@ Kirigami.AbstractCard {
     required property int gestureIndex
     required property var gestureData
     required property bool engineEnabled
+    required property bool commandsAllowed
     required property var actionTypes
 
     signal gestureModified(int index, bool enabled, string actionType, string actionValue)
 
     readonly property bool controlsActive: card.engineEnabled && enabledSwitch.checked
+    readonly property string currentType: actionTypes[actionTypeCombo.currentIndex] || "WindowManagement"
+    readonly property string commandError: currentType === "Command" && actionValueCombo.editText.trim().length > 0
+        ? kcm.validateCommand(actionValueCombo.editText)
+        : ""
     property var presetValues: []
     property bool _syncing: false
 
@@ -135,6 +140,15 @@ Kirigami.AbstractCard {
                     card._emitChange();
                 }
             }
+        }
+
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
+            visible: card.currentType === "Command" && card.controlsActive && (!card.commandsAllowed || card.commandError.length > 0)
+            type: card.commandError.length > 0 ? Kirigami.MessageType.Error : Kirigami.MessageType.Warning
+            text: card.commandError.length > 0
+                ? i18n("Invalid command: %1", card.commandError)
+                : i18n("Custom commands are currently disabled globally. Turn on 'Custom commands' above and confirm the security prompt to allow execution.")
         }
 
         Kirigami.InlineMessage {

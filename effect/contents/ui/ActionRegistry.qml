@@ -26,8 +26,8 @@ QtObject {
     // Bound to SceneEffect.configuration (KConfigPropertyMap*)
     property var config: null
 
-    readonly property int expectedSchemaVersion: 1
-    readonly property var supportedActionTypes: ["WindowManagement", "KWinEffect", "VirtualDesktop", "Shortcut"]
+    readonly property int expectedSchemaVersion: 2
+    readonly property var supportedActionTypes: ["WindowManagement", "KWinEffect", "VirtualDesktop", "Shortcut", "Command"]
 
     // Phase 3 defaults (used as fallback if config is missing or invalid)
     readonly property var defaultMappings: [
@@ -90,6 +90,10 @@ QtObject {
     ]
 
     property bool pluginEnabled: true
+    property bool allowCustomCommands: false
+    property real swipeThreshold: 1.0
+    property real pinchThreshold: 1.0
+    property int debounceMs: 150
     property var _lookup: ({})
     property int mappingCount: 0
     property int enabledCount: 0
@@ -121,6 +125,18 @@ QtObject {
         return fallback;
     }
 
+    function _readClampedInt(key, fallback, minVal, maxVal) {
+        if (!config || config[key] === undefined || config[key] === null) {
+            return fallback;
+        }
+        const parsed = parseInt(config[key], 10);
+        if (isNaN(parsed)) {
+            console.warn("KDE-gesture-plugin: Invalid integer for config key", key, "- using default:", fallback);
+            return fallback;
+        }
+        return Math.max(minVal, Math.min(maxVal, parsed));
+    }
+
     function _readString(key, fallback) {
         if (!config || config[key] === undefined || config[key] === null) {
             return fallback;
@@ -150,6 +166,10 @@ QtObject {
     function reloadFromConfig() {
         const map = _buildDefaultLookup();
         let globalEnabled = true;
+        let commandsAllowed = false;
+        let nextSwipeThreshold = 1.0;
+        let nextPinchThreshold = 1.0;
+        let nextDebounceMs = 150;
 
         if (config) {
             const schema = Number(config.SchemaVersion);
@@ -160,6 +180,10 @@ QtObject {
             }
 
             globalEnabled = _readBool("Enabled", true);
+            commandsAllowed = _readBool("AllowCustomCommands", false);
+            nextSwipeThreshold = _readClampedInt("SwipeThreshold", 100, 30, 100) / 100.0;
+            nextPinchThreshold = _readClampedInt("PinchThreshold", 100, 30, 100) / 100.0;
+            nextDebounceMs = _readClampedInt("DebounceMs", 150, 50, 1000);
 
             // 1. Read structured per-gesture KConfigXT entries
             for (let i = 0; i < defaultMappings.length; ++i) {
@@ -229,6 +253,10 @@ QtObject {
         }
 
         pluginEnabled = globalEnabled;
+        allowCustomCommands = commandsAllowed;
+        swipeThreshold = nextSwipeThreshold;
+        pinchThreshold = nextPinchThreshold;
+        debounceMs = nextDebounceMs;
         _lookup = map;
         mappingCount = keys.length;
         enabledCount = active;

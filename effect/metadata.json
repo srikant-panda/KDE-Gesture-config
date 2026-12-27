@@ -7,12 +7,12 @@
             }
         ],
         "Category": "Window Management",
-        "Description": "Native KWin declarative effect with multi-finger touchpad gesture recognition, persistent KConfig action registry, and safe D-Bus action executor (Phase 4).",
+        "Description": "Native KWin declarative effect with multi-finger touchpad gesture recognition, sensitivity controls, KConfig persistence, and safe validated command execution (Phase 6).",
         "EnabledByDefault": false,
         "Id": "kde-gesture-plugin",
         "License": "GPL-2.0-or-later",
         "Name": "KDE Gesture Plugin",
-        "Version": "0.5.0"
+        "Version": "0.6.0"
     },
     "X-KDE-Ordering": 60,
     "X-Plasma-API": "declarativescript"
