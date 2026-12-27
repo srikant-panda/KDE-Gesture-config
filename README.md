@@ -142,11 +142,9 @@ sudo xbps-install -S kwin-devel Vulkan-Headers
 
 ## Quick Start (GitHub)
 
-> Replace `<YOUR_USERNAME>` with your GitHub username after pushing.
-
 ```bash
-git clone https://github.com/<YOUR_USERNAME>/KDE-gesture-plugin.git
-cd KDE-gesture-plugin
+git clone https://github.com/srikant-panda/KDE-Gesture-config.git
+cd KDE-Gesture-config
 chmod +x install.sh
 
 # Optional: verify dependencies first (prints exact fix commands if anything is missing)
