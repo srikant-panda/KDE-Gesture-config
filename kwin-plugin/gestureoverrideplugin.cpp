@@ -9,6 +9,7 @@
 #include <KConfigGroup>
 
 #include <effect/effecthandler.h>
+#include <core/output.h>
 #include <input_event.h>
 #include <workspace.h>
 
@@ -18,6 +19,8 @@
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
 #include <QDebug>
+#include <QFontMetrics>
+#include <QGuiApplication>
 #include <QMetaObject>
 
 #include <algorithm>
@@ -40,6 +43,7 @@ public:
     void nextPrev(bool next = true);
     QList<Window *> currentClientList();
     Window *currentClient();
+    void setCurrentClient(Window *newClient);
     void show();
     void accept(bool closeTabBox = true);
     void close(bool abort = false);
@@ -150,6 +154,12 @@ void GestureOverrideFilter::reloadConfig()
     }
 
     m_rules = std::move(next);
+
+    const KConfigGroup tabBoxGroup(m_config, QStringLiteral("TabBox"));
+    m_tabBoxLayoutName = tabBoxGroup.readEntry(QStringLiteral("LayoutName"), QStringLiteral("thumbnail_grid")).trimmed();
+    if (m_tabBoxLayoutName.isEmpty()) {
+        m_tabBoxLayoutName = QStringLiteral("thumbnail_grid");
+    }
 }
 
 bool GestureOverrideFilter::hasEnabledSwipeForFingers(int fingers) const
@@ -415,7 +425,8 @@ void GestureOverrideFilter::resetSwipeState()
     m_swipeFired = false;
     m_tabBoxSession = false;
     m_systemControlSession = false;
-    m_tabBoxStepAccum = 0.0;
+    m_tabBoxStepAccumX = 0.0;
+    m_tabBoxStepAccumY = 0.0;
     m_systemPercentAccum = 0.0;
     m_lastSystemGestureId.clear();
     m_brightnessDirty = false;
@@ -485,6 +496,143 @@ QObject *GestureOverrideFilter::tabBoxObject() const
 #endif
 }
 
+int GestureOverrideFilter::estimateTabBoxColumns(int count) const
+{
+    if (count <= 1) {
+        return 1;
+    }
+    if (m_tabBoxLayoutName == QLatin1String("compact") || m_tabBoxLayoutName == QLatin1String("sidebar")) {
+        return 1;
+    }
+    if (m_tabBoxLayoutName == QLatin1String("coverswitch") || m_tabBoxLayoutName == QLatin1String("flipswitch")) {
+        return count;
+    }
+
+    int screenW = 1920;
+    int screenH = 1080;
+    if (KWin::workspace() && KWin::workspace()->activeOutput()) {
+        const auto geom = KWin::workspace()->activeOutput()->geometry();
+        if (geom.width() > 0 && geom.height() > 0) {
+            screenW = geom.width();
+            screenH = geom.height();
+        }
+    }
+
+    const qreal gridUnit = std::max(12, QFontMetrics(QGuiApplication::font()).height());
+    const qreal maxWidth = screenW * 0.9;
+    const qreal maxHeight = screenH * 0.7;
+    const qreal hoverMargins = 12.0;
+
+    if (m_tabBoxLayoutName == QLatin1String("big_icons")) {
+        const qreal iconCell = (gridUnit * 6.0) + hoverMargins;
+        return std::max(1, std::min(count, static_cast<int>(std::floor(maxWidth / iconCell))));
+    }
+
+    // Mirror Plasma 6's thumbnail_grid greedy balanced column algorithm.
+    const qreal screenFactor = static_cast<qreal>(screenW) / static_cast<qreal>(screenH);
+    const qreal thumbnailWidth = gridUnit * 16.0;
+    const qreal thumbnailHeight = thumbnailWidth / screenFactor;
+    const qreal cellWidth = hoverMargins + thumbnailWidth;
+    const qreal cellHeight = hoverMargins + (gridUnit * 2.0) + thumbnailHeight;
+
+    const int maxColsByWidth = std::max(1, static_cast<int>(std::floor(maxWidth / cellWidth)));
+    const int startC = std::min(count, maxColsByWidth);
+    const int startResidue = count % startC;
+    if (startResidue == 0 || startC <= 1) {
+        return startC;
+    }
+
+    auto recurse = [&](auto &&self, int prevC, int prevBestC, int prevDiff) -> int {
+        const int c = prevC - 1;
+        if (c <= 0 || prevC * prevC <= count + prevDiff
+            || maxHeight < std::ceil(static_cast<qreal>(count) / c) * cellHeight) {
+            return prevBestC;
+        }
+        const int residue = count % c;
+        if (residue == 0) {
+            return c;
+        }
+        const int diff = c - residue;
+        if (diff < prevDiff) {
+            return self(self, c, c, diff);
+        }
+        return self(self, c, prevBestC, diff);
+    };
+
+    return std::max(1, recurse(recurse, startC, startC, startC - startResidue));
+}
+
+void GestureOverrideFilter::stepTabBox2D(int dCol, int dRow, const QString &label)
+{
+#if KWIN_BUILD_TABBOX
+    if (!KWin::workspace() || !KWin::workspace()->tabbox()) {
+        return;
+    }
+
+    TabBox::TabBox *tabBox = KWin::workspace()->tabbox();
+    const QList<Window *> clients = tabBox->currentClientList();
+    const int count = static_cast<int>(clients.size());
+    if (count <= 1) {
+        return;
+    }
+
+    Window *current = tabBox->currentClient();
+    const int idx = current ? static_cast<int>(clients.indexOf(current)) : -1;
+    if (idx < 0) {
+        tabBox->nextPrev(dCol > 0 || dRow > 0);
+        return;
+    }
+
+    const int cols = estimateTabBoxColumns(count);
+    const int rows = (count + cols - 1) / cols;
+    const int row = idx / cols;
+    const int col = idx % cols;
+
+    // On 1-column vertical lists (compact/sidebar), map left/right to up/down too.
+    if (cols == 1 && dRow == 0 && dCol != 0) {
+        dRow = dCol;
+        dCol = 0;
+    }
+
+    int nextIdx = idx;
+    if (dCol > 0) {
+        if (col + 1 < cols && idx + 1 < count) {
+            nextIdx = idx + 1;
+        }
+    } else if (dCol < 0) {
+        if (col > 0) {
+            nextIdx = idx - 1;
+        }
+    } else if (dRow > 0) {
+        if (idx + cols < count) {
+            nextIdx = idx + cols;
+        } else if (row + 1 < rows) {
+            nextIdx = count - 1;
+        }
+    } else if (dRow < 0) {
+        if (row > 0) {
+            nextIdx = idx - cols;
+        }
+    }
+
+    if (nextIdx == idx) {
+        return; // Stop cleanly at the grid edge instead of wrapping.
+    }
+
+    tabBox->setCurrentClient(clients.at(nextIdx));
+    qInfo().noquote() << QStringLiteral("KDE-gesture-plugin: Task Switcher 2D step (%1 -> %2, grid %3x%4, layout=%5) for %6")
+                             .arg(idx)
+                             .arg(nextIdx)
+                             .arg(cols)
+                             .arg(rows)
+                             .arg(m_tabBoxLayoutName, label);
+#else
+    Q_UNUSED(dCol)
+    Q_UNUSED(dRow)
+    Q_UNUSED(label)
+#endif
+}
+
 bool GestureOverrideFilter::beginOrStepTabBox(bool forward, const QString &label)
 {
 #if KWIN_BUILD_TABBOX
@@ -502,21 +650,11 @@ bool GestureOverrideFilter::beginOrStepTabBox(bool forward, const QString &label
         // permanently leaks m_displayRefCount (hiding even physical Alt+Tab).
         tabBox->show();
         m_tabBoxSession = true;
-        qInfo().noquote() << QStringLiteral("KDE-gesture-plugin: Task Switcher shown (%1) for %2")
-                                 .arg(forward ? QStringLiteral("Alt+Tab") : QStringLiteral("Alt+Shift+Tab"), label);
+        qInfo().noquote() << QStringLiteral("KDE-gesture-plugin: Task Switcher shown (%1, layout=%2) for %3")
+                                 .arg(forward ? QStringLiteral("Alt+Tab") : QStringLiteral("Alt+Shift+Tab"),
+                                      m_tabBoxLayoutName, label);
     } else {
-        const QList<Window *> clients = tabBox->currentClientList();
-        Window *current = tabBox->currentClient();
-        const qsizetype idx = current ? clients.indexOf(current) : -1;
-        if (!clients.isEmpty() && idx >= 0) {
-            if ((forward && idx >= clients.size() - 1) || (!forward && idx <= 0)) {
-                // Stop at first/last window instead of wrapping around during a gesture.
-                return true;
-            }
-        }
-        tabBox->nextPrev(forward);
-        qInfo().noquote() << QStringLiteral("KDE-gesture-plugin: Task Switcher step (%1) for %2")
-                                 .arg(forward ? QStringLiteral("Alt+Tab") : QStringLiteral("Alt+Shift+Tab"), label);
+        stepTabBox2D(forward ? 1 : -1, 0, label);
     }
     return true;
 #else
@@ -586,23 +724,29 @@ bool GestureOverrideFilter::swipeGestureUpdate(PointerSwipeGestureUpdateEvent *e
         return true;
     }
 
-    // Live interactive Task Switcher (Alt+Tab / Alt+Shift+Tab):
-    // Keep stepping smoothly as the user slides 3 fingers left/right!
-    if (m_tabBoxSession && m_swipeAxis == SwipeAxis::Horizontal) {
-        m_tabBoxStepAccum += event->delta.x();
+    // Live dynamic 2D Task Switcher navigation:
+    // Move left/right across columns and up/down across rows matching window positions
+    // in the Task Switcher UI (stops cleanly at grid edges).
+    if (m_tabBoxSession) {
+        m_tabBoxStepAccumX += event->delta.x();
+        m_tabBoxStepAccumY += event->delta.y();
         const qreal step = swipeStepDelta();
-        while (std::abs(m_tabBoxStepAccum) >= step) {
-            const bool movingRight = m_tabBoxStepAccum > 0;
-            const QString id = QStringLiteral("swipe-%1-%2").arg(m_activeSwipeFingers).arg(movingRight ? QStringLiteral("right") : QStringLiteral("left"));
-            const auto it = m_rules.constFind(id);
-            bool forward = movingRight;
-            QString label = movingRight ? QStringLiteral("Three-finger swipe right") : QStringLiteral("Three-finger swipe left");
-            if (it != m_rules.constEnd()) {
-                forward = (it->actionValue != QLatin1String("PreviousWindow"));
-                label = it->label;
+
+        while (std::abs(m_tabBoxStepAccumX) >= step || std::abs(m_tabBoxStepAccumY) >= step) {
+            if (std::abs(m_tabBoxStepAccumX) >= std::abs(m_tabBoxStepAccumY)) {
+                const bool movingRight = m_tabBoxStepAccumX > 0;
+                stepTabBox2D(movingRight ? 1 : -1, 0,
+                             movingRight ? QStringLiteral("Task Switcher right") : QStringLiteral("Task Switcher left"));
+                m_tabBoxStepAccumX += movingRight ? -step : step;
+                // Damp orthogonal drift so slight diagonals stay on the intended axis.
+                m_tabBoxStepAccumY *= 0.35;
+            } else {
+                const bool movingDown = m_tabBoxStepAccumY > 0;
+                stepTabBox2D(0, movingDown ? 1 : -1,
+                             movingDown ? QStringLiteral("Task Switcher down") : QStringLiteral("Task Switcher up"));
+                m_tabBoxStepAccumY += movingDown ? -step : step;
+                m_tabBoxStepAccumX *= 0.35;
             }
-            beginOrStepTabBox(forward, label);
-            m_tabBoxStepAccum += movingRight ? -step : step;
         }
         return true;
     }
@@ -644,7 +788,8 @@ bool GestureOverrideFilter::swipeGestureUpdate(PointerSwipeGestureUpdateEvent *e
                 if (beginOrStepTabBox(forward, label)) {
                     qInfo().noquote() << QStringLiteral("KDE-gesture-plugin: %1 detected").arg(label);
                     m_swipeFired = true;
-                    m_tabBoxStepAccum = 0.0;
+                    m_tabBoxStepAccumX = 0.0;
+                    m_tabBoxStepAccumY = 0.0;
                     return true;
                 }
             }

@@ -15,5 +15,6 @@ target_link_libraries(kde_gesture_override
         KWin::kwin
         Qt6::Core
         Qt6::DBus
+        Qt6::Gui
         KF6::ConfigCore
 )

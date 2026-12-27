@@ -76,9 +76,11 @@ private:
     void resetSwipeState();
     void resetPinchState();
 
-    // Live interactive Task Switcher (Alt+Tab / Alt+Shift+Tab) helpers
+    // Live interactive Task Switcher (Alt+Tab / Alt+Shift+Tab + 2D grid) helpers
     QObject *tabBoxObject() const;
+    int estimateTabBoxColumns(int count) const;
     bool beginOrStepTabBox(bool forward, const QString &label);
+    void stepTabBox2D(int dCol, int dRow, const QString &label);
     void acceptTabBox();
     void closeTabBox();
 
@@ -108,6 +110,7 @@ private:
     int m_taskSwitcherThresholdPercent = 65;
     int m_pinchThresholdPercent = 60;
     int m_debounceMs = 150;
+    QString m_tabBoxLayoutName = QStringLiteral("thumbnail_grid");
     QHash<QString, GestureRule> m_rules;
 
     // Active swipe tracking
@@ -115,7 +118,8 @@ private:
     bool m_swipeFired = false;
     bool m_tabBoxSession = false;
     bool m_systemControlSession = false;
-    qreal m_tabBoxStepAccum = 0.0;
+    qreal m_tabBoxStepAccumX = 0.0;
+    qreal m_tabBoxStepAccumY = 0.0;
     qreal m_systemPercentAccum = 0.0;
     QString m_lastSystemGestureId;
     SwipeAxis m_swipeAxis = SwipeAxis::None;
