@@ -9,6 +9,24 @@ Native touchpad gesture customization plugin for **KDE Plasma 6 (Wayland)** with
 
 ---
 
+## Contents
+
+- [Features](#features)
+- [Default Gestures & Settings](#default-gestures--settings)
+- [Dependencies](#dependencies)
+- [Install Dependencies (by Distribution)](#install-dependencies-by-distribution)
+  - [Arch / Manjaro / EndeavourOS / CachyOS](#arch-linux--manjaro--endeavouros--cachyos) · [Fedora / Nobara](#fedora--nobara) · [Ubuntu / Kubuntu / KDE neon / Debian](#ubuntu--kubuntu--kde-neon--debian) · [openSUSE](#opensuse-tumbleweed--leap) · [Void](#void-linux)
+- [Quick Start (Installation)](#quick-start-github)
+- [Manual CMake Build](#manual-cmake-build)
+- [Updating](#updating-after-pulling-changes-or-upgrading-kwin)
+- [Uninstalling](#uninstalling)
+- [Troubleshooting](#troubleshooting)
+- [Project Structure](#project-structure)
+- [Documentation](#documentation)
+- [License](#license)
+
+---
+
 ## Features
 
 - **Custom 3- and 4-finger touchpad gestures** (swipes + 4-finger pinch in/out).
