@@ -14,6 +14,8 @@ Kirigami.ScrollablePage {
 
     title: i18n("Test Gestures")
 
+    readonly property bool isWide: testPage.width >= Kirigami.Units.gridUnit * 32
+
     property var hitCounts: ({})
     property var lastTimes: ({})
     property string lastDetectedId: ""
@@ -84,6 +86,7 @@ Kirigami.ScrollablePage {
 
         Kirigami.InlineMessage {
             Layout.fillWidth: true
+            Layout.preferredWidth: 0
             visible: !kcm.effectLoaded
             type: Kirigami.MessageType.Warning
             text: i18n("The KWin effect 'kde-gesture-plugin' is not loaded. Load or enable it first to receive live gesture detections.")
@@ -91,6 +94,7 @@ Kirigami.ScrollablePage {
 
         Kirigami.InlineMessage {
             Layout.fillWidth: true
+            Layout.preferredWidth: 0
             visible: kcm.effectLoaded
             type: kcm.testMonitoring ? Kirigami.MessageType.Positive : Kirigami.MessageType.Information
             text: kcm.testMonitoring
@@ -101,11 +105,12 @@ Kirigami.ScrollablePage {
         Kirigami.Heading {
             level: 3
             text: i18n("Supported Gestures")
+            Layout.fillWidth: true
         }
 
         GridLayout {
             Layout.fillWidth: true
-            columns: 2
+            columns: testPage.isWide ? 2 : 1
             columnSpacing: Kirigami.Units.largeSpacing
             rowSpacing: Kirigami.Units.smallSpacing
 
@@ -118,6 +123,7 @@ Kirigami.ScrollablePage {
                     readonly property bool isLatest: testPage.lastDetectedId === modelData.gestureId
 
                     Layout.fillWidth: true
+                    Layout.preferredWidth: 0
                     highlighted: isLatest
 
                     contentItem: RowLayout {
@@ -131,6 +137,7 @@ Kirigami.ScrollablePage {
 
                         ColumnLayout {
                             Layout.fillWidth: true
+                            Layout.preferredWidth: 0
                             spacing: 0
 
                             QQC2.Label {
@@ -146,6 +153,8 @@ Kirigami.ScrollablePage {
                                     : i18n("Waiting for gesture…")
                                 font: Kirigami.Theme.smallFont
                                 opacity: 0.75
+                                elide: Text.ElideRight
+                                Layout.fillWidth: true
                             }
                         }
                     }
@@ -156,11 +165,13 @@ Kirigami.ScrollablePage {
         Kirigami.Heading {
             level: 3
             text: i18n("Recent Detections")
+            Layout.fillWidth: true
             Layout.topMargin: Kirigami.Units.smallSpacing
         }
 
         Kirigami.AbstractCard {
             Layout.fillWidth: true
+            Layout.preferredWidth: 0
 
             contentItem: ColumnLayout {
                 spacing: Kirigami.Units.smallSpacing
@@ -169,6 +180,7 @@ Kirigami.ScrollablePage {
                     visible: testPage.recentEvents.length === 0
                     text: i18n("No gestures detected yet.")
                     opacity: 0.7
+                    Layout.fillWidth: true
                 }
 
                 Repeater {
@@ -177,6 +189,7 @@ Kirigami.ScrollablePage {
                     delegate: RowLayout {
                         required property var modelData
                         Layout.fillWidth: true
+                        spacing: Kirigami.Units.smallSpacing
 
                         QQC2.Label {
                             text: modelData.timestamp
@@ -187,6 +200,7 @@ Kirigami.ScrollablePage {
                         QQC2.Label {
                             text: modelData.label + " (" + modelData.gestureId + ")"
                             Layout.fillWidth: true
+                            Layout.preferredWidth: 0
                             elide: Text.ElideRight
                         }
                     }
