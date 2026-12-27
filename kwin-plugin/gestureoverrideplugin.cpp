@@ -24,6 +24,24 @@
 namespace KWin
 {
 
+// Minimal forward declaration for the exported KWin::TabBox::TabBox methods
+// in libkwin.so.6.8.4. Calling setMode/reset/nextPrev/show directly avoids
+// slotWalkThroughWindows()'s KDEOneStepThroughWindows() fast path (which skips
+// showing the visual Task Switcher when Alt is not physically held).
+namespace TabBox
+{
+class TabBox
+{
+public:
+    void setMode(TabBoxMode mode);
+    void reset(bool partial_reset = false);
+    void nextPrev(bool next = true);
+    void show();
+    void accept(bool closeTabBox = true);
+    void close(bool abort = false);
+};
+} // namespace TabBox
+
 namespace
 {
 constexpr auto kConfigGroupName = "Effect-kde-gesture-plugin";
@@ -218,47 +236,54 @@ QObject *GestureOverrideFilter::tabBoxObject() const
 
 bool GestureOverrideFilter::beginOrStepTabBox(bool forward, const QString &label)
 {
-    QObject *tabBox = tabBoxObject();
-    if (!tabBox) {
+#if KWIN_BUILD_TABBOX
+    if (!KWin::workspace() || !KWin::workspace()->tabbox()) {
         return false;
     }
 
-    const char *slotName = forward ? "slotWalkThroughWindows" : "slotWalkBackThroughWindows";
-    if (!QMetaObject::invokeMethod(tabBox, slotName, Qt::DirectConnection)) {
-        return false;
+    TabBox::TabBox *tabBox = KWin::workspace()->tabbox();
+    if (!m_tabBoxSession) {
+        tabBox->setMode(TabBoxWindowsMode);
+        tabBox->reset(false);
+        tabBox->nextPrev(forward);
+        tabBox->show();
+        m_tabBoxSession = true;
+        qInfo().noquote() << QStringLiteral("KDE-gesture-plugin: Task Switcher shown (%1) for %2")
+                                 .arg(forward ? QStringLiteral("Alt+Tab") : QStringLiteral("Alt+Shift+Tab"), label);
+    } else {
+        tabBox->nextPrev(forward);
+        tabBox->show();
+        qInfo().noquote() << QStringLiteral("KDE-gesture-plugin: Task Switcher step (%1) for %2")
+                                 .arg(forward ? QStringLiteral("Alt+Tab") : QStringLiteral("Alt+Shift+Tab"), label);
     }
-
-    qInfo().noquote() << QStringLiteral("KDE-gesture-plugin: %1 (%2) for %3")
-                             .arg(m_tabBoxSession ? QStringLiteral("Task Switcher step") : QStringLiteral("Task Switcher opened"),
-                                  forward ? QStringLiteral("Alt+Tab") : QStringLiteral("Alt+Shift+Tab"),
-                                  label);
-    m_tabBoxSession = true;
     return true;
+#else
+    Q_UNUSED(forward)
+    Q_UNUSED(label)
+    return false;
+#endif
 }
 
 void GestureOverrideFilter::acceptTabBox()
 {
-    QObject *tabBox = tabBoxObject();
-    if (!tabBox) {
+#if KWIN_BUILD_TABBOX
+    if (!KWin::workspace() || !KWin::workspace()->tabbox()) {
         return;
     }
-    if (!QMetaObject::invokeMethod(tabBox, "accept", Qt::DirectConnection, Q_ARG(bool, true))) {
-        QMetaObject::invokeMethod(tabBox, "accept", Qt::DirectConnection);
-    }
+    KWin::workspace()->tabbox()->accept(true);
+#endif
 }
 
 void GestureOverrideFilter::closeTabBox()
 {
+#if KWIN_BUILD_TABBOX
+    if (KWin::workspace() && KWin::workspace()->tabbox()) {
+        KWin::workspace()->tabbox()->close(true);
+        return;
+    }
+#endif
     if (KWin::effects) {
         KWin::effects->closeTabBox();
-        return;
-    }
-    QObject *tabBox = tabBoxObject();
-    if (!tabBox) {
-        return;
-    }
-    if (!QMetaObject::invokeMethod(tabBox, "close", Qt::DirectConnection, Q_ARG(bool, true))) {
-        QMetaObject::invokeMethod(tabBox, "close", Qt::DirectConnection);
     }
 }
 
