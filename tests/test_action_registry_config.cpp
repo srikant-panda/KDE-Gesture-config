@@ -78,8 +78,8 @@ private Q_SLOTS:
         QCOMPARE(registry->property("allowCustomCommands").toBool(), false);
         QCOMPARE(registry->property("mappingCount").toInt(), 10);
         QCOMPARE(registry->property("enabledCount").toInt(), 10);
-        QCOMPARE(registry->property("swipeThreshold").toDouble(), 0.55);
-        QCOMPARE(registry->property("taskSwitcherThreshold").toDouble(), 0.55);
+        QCOMPARE(registry->property("swipeThreshold").toDouble(), 0.65);
+        QCOMPARE(registry->property("taskSwitcherThreshold").toDouble(), 0.90);
         QCOMPARE(registry->property("pinchThreshold").toDouble(), 0.60);
         QCOMPARE(registry->property("debounceMs").toInt(), 150);
 

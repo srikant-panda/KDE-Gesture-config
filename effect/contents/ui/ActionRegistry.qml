@@ -56,8 +56,8 @@ QtObject {
             gestureId: "swipe-3-down",
             configPrefix: "Swipe3Down",
             enabled: true,
-            actionType: "KWinEffect",
-            actionValue: "ShowDesktop"
+            actionType: "WindowManagement",
+            actionValue: "Minimize"
         },
         {
             gestureId: "swipe-4-left",
@@ -78,21 +78,21 @@ QtObject {
             configPrefix: "Swipe4Up",
             enabled: true,
             actionType: "SystemControl",
-            actionValue: "VolumeUp"
+            actionValue: "BrightnessUp"
         },
         {
             gestureId: "swipe-4-down",
             configPrefix: "Swipe4Down",
             enabled: true,
             actionType: "SystemControl",
-            actionValue: "VolumeDown"
+            actionValue: "BrightnessDown"
         },
         {
             gestureId: "pinch-4-in",
             configPrefix: "Pinch4In",
             enabled: true,
             actionType: "WindowManagement",
-            actionValue: "Minimize"
+            actionValue: "Maximize"
         },
         {
             gestureId: "pinch-4-out",
@@ -105,8 +105,8 @@ QtObject {
 
     property bool pluginEnabled: true
     property bool allowCustomCommands: false
-    property real swipeThreshold: 0.55
-    property real taskSwitcherThreshold: 0.55
+    property real swipeThreshold: 0.65
+    property real taskSwitcherThreshold: 0.90
     property real pinchThreshold: 0.60
     property int debounceMs: 150
     property var _lookup: ({})
@@ -182,8 +182,8 @@ QtObject {
         const map = _buildDefaultLookup();
         let globalEnabled = true;
         let commandsAllowed = false;
-        let nextSwipeThreshold = 0.55;
-        let nextTaskSwitcherThreshold = 0.55;
+        let nextSwipeThreshold = 0.65;
+        let nextTaskSwitcherThreshold = 0.90;
         let nextPinchThreshold = 0.60;
         let nextDebounceMs = 150;
 
@@ -197,8 +197,8 @@ QtObject {
 
             globalEnabled = _readBool("Enabled", true);
             commandsAllowed = _readBool("AllowCustomCommands", false);
-            nextSwipeThreshold = _readClampedInt("SwipeThreshold", 55, 30, 100) / 100.0;
-            nextTaskSwitcherThreshold = _readClampedInt("TaskSwitcherThreshold", 55, 30, 100) / 100.0;
+            nextSwipeThreshold = _readClampedInt("SwipeThreshold", 65, 30, 100) / 100.0;
+            nextTaskSwitcherThreshold = _readClampedInt("TaskSwitcherThreshold", 90, 30, 100) / 100.0;
             nextPinchThreshold = _readClampedInt("PinchThreshold", 60, 30, 100) / 100.0;
             nextDebounceMs = _readClampedInt("DebounceMs", 150, 50, 1000);
 
