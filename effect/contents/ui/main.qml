@@ -15,7 +15,7 @@ KWinComponents.SceneEffect {
 
     Component.onCompleted: {
         actionRegistry.reloadFromConfig();
-        console.info("KDE-gesture-plugin: Plugin loaded v0.4.0 ("
+        console.info("KDE-gesture-plugin: Plugin loaded v0.5.0 ("
                      + recognizers.registeredCount + " gesture recognizers, "
                      + actionRegistry.enabledCount + "/" + actionRegistry.mappingCount
                      + " actions enabled, global=" + actionRegistry.pluginEnabled + ")");

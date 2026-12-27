@@ -107,6 +107,8 @@ Item {
                 _executeVirtualDesktop(actionValue, gestureLabel);
             } else if (actionType === "KWinEffect") {
                 _executeKWinEffect(actionValue, gestureLabel);
+            } else if (actionType === "Shortcut") {
+                _invokeKWinShortcut(actionValue, "Shortcut(" + actionValue + ") [" + gestureLabel + "]");
             } else {
                 console.warn("KDE-gesture-plugin: Unsupported actionType:", actionType, "for", gestureLabel);
             }

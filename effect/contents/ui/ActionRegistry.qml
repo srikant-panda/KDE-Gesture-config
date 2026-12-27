@@ -27,7 +27,7 @@ QtObject {
     property var config: null
 
     readonly property int expectedSchemaVersion: 1
-    readonly property var supportedActionTypes: ["WindowManagement", "KWinEffect", "VirtualDesktop"]
+    readonly property var supportedActionTypes: ["WindowManagement", "KWinEffect", "VirtualDesktop", "Shortcut"]
 
     // Phase 3 defaults (used as fallback if config is missing or invalid)
     readonly property var defaultMappings: [

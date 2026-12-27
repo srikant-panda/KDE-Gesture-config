@@ -1,0 +1,20 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Srikant Panda"
+            }
+        ],
+        "BugReportUrl": "",
+        "Description": "Configure multi-finger touchpad gestures and mapped KWin actions",
+        "FormFactors": [
+            "desktop"
+        ],
+        "Icon": "preferences-desktop-gestures-touch",
+        "License": "GPL-2.0-or-later",
+        "Name": "Touchpad Gestures (KDE Plugin)"
+    },
+    "X-KDE-Keywords": "gesture,touchpad,swipe,pinch,kwin,window,desktop,overview",
+    "X-KDE-System-Settings-Parent-Category": "windowmanagement",
+    "X-KDE-Weight": 70
+}

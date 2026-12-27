@@ -2,7 +2,7 @@
 
 - **Project:** KDE-gesture-plugin
 - **Developer:** Srikant Panda
-- **Current Status:** Phase 4 (Persistent KConfig/KConfigXT configuration engine, `v0.4.0`) implemented and verified for dynamic live reload in isolated KWin `6.8.4` virtual session; awaiting approval for Phase 5 (Kirigami Settings KCM).
+- **Current Status:** Phase 5 (Native Kirigami KCM `kcm_kde_gesture_plugin`, `v0.5.0`) implemented, compiled warning-free, installed user-locally, and verified via `kcmshell6`; awaiting approval for Phase 6 (live gesture testing/preview in UI & polish).
 
 ---
 
@@ -63,20 +63,19 @@
 
 ---
 
-## Phase 5 — Native Kirigami System Settings Module (KCM)
+## Phase 5 — Native Kirigami System Settings Module (KCM) *(Implemented — verified via `kcmshell6`)*
+**Goal:** Deliver a polished, standalone KDE System Settings UI with zero `libkwin` coupling.
 
-- Set up root `CMakeLists.txt` using ECM, Qt 6, and KF6 (`KCMUtils`, `KConfig`, `KCoreAddons`, `KI18n`, `Kirigami`).
-- Implement `kcm/` (`KQuickConfigModule` / `KQuickManagedConfigModule`):
-  - Dynamic gesture mapping list (add, edit, enable/disable, delete, reset to defaults).
-  - Live `org.kde.kglobalaccel` shortcut browser over D-Bus.
-  - Internal duplicate prevention and built-in KWin collision warnings (`ConflictChecker`).
-  - Save triggers `org.kde.kwin.Effects.reconfigureEffect("kde-gesture-plugin")`.
-- Validate build, install paths, desktop metadata (`desktop-file-validate`), and QML linting (`/usr/lib/qt6/bin/qmllint`).
-- **Exit criteria:** Full end-to-end editing in System Settings persists to `kwinrc` and updates active gestures immediately.
+- Added `kcm/` (`kcm_kde_gesture_plugin`) using `KQuickConfigModule`, Qt 6, KF6 (`Config`, `CoreAddons`, `I18n`, `KCMUtils`), and Kirigami / QtQuick Controls 2.
+- Added `"Shortcut"` action type support in `ActionRegistry.qml` and `ActionExecutor.qml` (invoking `org.kde.kglobalaccel /component/kwin invokeShortcut`).
+- Bumped version to `0.5.0` in `CMakeLists.txt`, `effect/metadata.json`, and `effect/contents/ui/main.qml`.
+- Added master engine switch, 8-gesture list with enable/disable, Action Type selector (`WindowManagement`, `KWinEffect`, `VirtualDesktop`, `Shortcut`), editable Action Value selector (populated live via `org.kde.kglobalaccel`), **Reset to Defaults** button, and instant save → `reconfigureEffect`.
+- Fixed KF6.33 `KConfigGroup::sync()` deprecation warning (`syncNow()` on KF6 >= 6.33) and QML `Repeater` binding loop during edits.
+- Verified clean compile, zero `libkwin` linkage (`ldd`), valid `.desktop` file (`desktop-file-validate`), discovery via `kcmshell6 --list`, warning-free offscreen QML load, and `v0.5.0` effect load/unload in isolated `kwin_wayland --virtual`.
 
 ---
 
-## Phase 4 — Polish, Edge Cases & Packaging
+## Phase 6 — Live Preview, Polish, Edge Cases & Packaging
 **Goal:** Production-grade reliability and distribution readiness.
 
 - Optional advanced actions: curated `dbus_call` support, touchscreen swipe toggle, per-application conditional dispatch (`Workspace.activeWindow.resourceClass`).

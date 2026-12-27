@@ -1,22 +1,42 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(KDE-gesture-plugin VERSION 0.4.0 LANGUAGES NONE)
+project(KDE-gesture-plugin VERSION 0.5.0 LANGUAGES CXX)
 
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_AUTOMOC ON)
+
+set(QT_MIN_VERSION "6.6.0")
 set(KF6_MIN_VERSION "6.0.0")
 
 find_package(ECM ${KF6_MIN_VERSION} REQUIRED NO_MODULE)
 set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
 
 include(KDEInstallDirs)
+include(KDECMakeSettings)
+include(KDECompilerSettings NO_POLICY_SCOPE)
 include(FeatureSummary)
 
-find_package(KF6Package ${KF6_MIN_VERSION} REQUIRED)
+find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS
+    Core
+    DBus
+    Gui
+    Quick
+)
 
-# Installs effect/ to ${KDE_INSTALL_DATADIR}/kwin/effects/kde-gesture-plugin
-# For user-local installation without root:
-#   cmake -B build -G Ninja -DCMAKE_INSTALL_PREFIX="$HOME/.local"
-#   cmake --build build
-#   cmake --install build
+find_package(KF6 ${KF6_MIN_VERSION} REQUIRED COMPONENTS
+    Config
+    CoreAddons
+    I18n
+    KCMUtils
+    Package
+)
+
+# Declarative KWin effect package -> ${KDE_INSTALL_DATADIR}/kwin/effects/kde-gesture-plugin
 kpackage_install_package(effect kde-gesture-plugin effects kwin)
+
+# Standalone Kirigami KCM -> ${KDE_INSTALL_PLUGINDIR}/plasma/kcms/systemsettings/
+# (Links only Qt 6 and KF6; no libkwin dependency.)
+add_subdirectory(kcm)
 
 feature_summary(WHAT ALL INCLUDE_QUIET_PACKAGES FATAL_ON_MISSING_REQUIRED_PACKAGES)
