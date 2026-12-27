@@ -2,7 +2,7 @@
 
 - **Project:** KDE-gesture-plugin
 - **Developer:** Srikant Panda
-- **Current Status:** Phase 6 (`v0.6.0` — Sensitivity & thresholds, Test Gestures UI, and safe validated custom command runner) implemented, compiled warning-free, and verified; awaiting final approval.
+- **Current Status:** `v1.0.0` stable release complete (Phases 0–7 finished).
 
 ---
 
@@ -86,7 +86,17 @@
 
 ---
 
-## Optional Future — Polish & Native C++ `InputEventFilter` Backend
+## Phase 7 — Testing, Packaging & Final Release *(Completed — `v1.0.0`)*
+**Goal:** Finalize `v1.0.0` with automated QTest unit tests, a user-level installer/uninstaller, comprehensive documentation, and a manual QA checklist (no new features).
+
+- Added `tests/` (`test_command_validator` and `test_action_registry_config` using `QTest` + `QQmlEngine` + `CTest`).
+- Added user-level `install.sh` (dependency checks, Release build, `~/.local/` install, automatic QML cache cleanup, `--test`, and `--uninstall`).
+- Bumped version to `1.0.0` in `CMakeLists.txt`, `effect/metadata.json`, and `effect/contents/ui/main.qml`.
+- Finalized `README.md` (screenshot placeholders, supported gestures/actions, install/uninstall, QML cache troubleshooting) and added `docs/testing-checklist.md`.
+
+---
+
+## Optional Future — Native C++ `InputEventFilter` Backend
 **Goal:** Production-grade reliability and distribution readiness.
 
 - Optional advanced actions: curated `dbus_call` support, touchscreen swipe toggle, per-application conditional dispatch (`Workspace.activeWindow.resourceClass`).
