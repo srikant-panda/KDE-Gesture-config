@@ -25,12 +25,6 @@
             <min>30</min>
             <max>100</max>
         </entry>
-        <entry name="Swipe4VerticalThreshold" type="Int">
-            <label>Four-finger vertical swipe threshold percentage for volume/brightness stepping (30-100; lower is more sensitive)</label>
-            <default>50</default>
-            <min>30</min>
-            <max>100</max>
-        </entry>
         <entry name="DebounceMs" type="Int">
             <label>Minimum delay in milliseconds between repeated gesture activations</label>
             <default>150</default>

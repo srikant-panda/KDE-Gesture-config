@@ -105,7 +105,6 @@ GestureOverrideFilter::GestureOverrideFilter()
                                      << "(enabled=" << m_pluginEnabled
                                      << "swipeThreshold=" << m_swipeThresholdPercent << "%"
                                      << "pinchThreshold=" << m_pinchThresholdPercent << "%"
-                                     << "swipe4VertThreshold=" << m_swipe4VerticalThresholdPercent << "%"
                                      << "debounce=" << m_debounceMs << "ms)";
                          }
                      });
@@ -130,7 +129,6 @@ void GestureOverrideFilter::reloadConfig()
     m_allowCustomCommands = group.readEntry(QStringLiteral("AllowCustomCommands"), false);
     m_swipeThresholdPercent = std::clamp(group.readEntry(QStringLiteral("SwipeThreshold"), 55), 30, 100);
     m_pinchThresholdPercent = std::clamp(group.readEntry(QStringLiteral("PinchThreshold"), 60), 30, 100);
-    m_swipe4VerticalThresholdPercent = std::clamp(group.readEntry(QStringLiteral("Swipe4VerticalThreshold"), 50), 30, 100);
     m_debounceMs = std::clamp(group.readEntry(QStringLiteral("DebounceMs"), 150), 50, 1000);
 
     QHash<QString, GestureRule> next;
@@ -205,14 +203,6 @@ qreal GestureOverrideFilter::swipeMinDelta() const
     return kBaseSwipeDelta * (static_cast<qreal>(m_swipeThresholdPercent) / 100.0);
 }
 
-qreal GestureOverrideFilter::swipeMinDeltaFor(int fingers, SwipeAxis axis) const
-{
-    if (fingers == 4 && axis == SwipeAxis::Vertical) {
-        return kBaseSwipeDelta * (static_cast<qreal>(m_swipe4VerticalThresholdPercent) / 100.0);
-    }
-    return swipeMinDelta();
-}
-
 qreal GestureOverrideFilter::swipeStepDelta() const
 {
     return std::max<qreal>(22.0, swipeMinDelta() * 0.55);
@@ -220,14 +210,8 @@ qreal GestureOverrideFilter::swipeStepDelta() const
 
 qreal GestureOverrideFilter::systemPercentPerPixel() const
 {
-    // Maps KCM slider 0% (threshold 100) .. 100% (threshold 30) to a fast,
-    // proportional speed curve (percentage points per touchpad unit):
-    //   0%   -> 0.30 %/px (~333 px for full 0-100%)
-    //   50%  -> 0.68 %/px (~148 px for full 0-100%)
-    //   71%  -> 1.07 %/px (~94 px for full 0-100%, default)
-    //   100% -> 1.80 %/px (~56 px for full 0-100%)
-    const qreal norm = std::clamp((100.0 - static_cast<qreal>(m_swipe4VerticalThresholdPercent)) / 70.0, 0.0, 1.0);
-    return 0.30 + 1.50 * (norm * norm);
+    // Fixed proportional rate matching the former 0% sensitivity setting (~333 px for 0-100%).
+    return 0.30;
 }
 
 qreal GestureOverrideFilter::pinchMinScaleDelta() const
@@ -610,7 +594,7 @@ bool GestureOverrideFilter::swipeGestureUpdate(PointerSwipeGestureUpdateEvent *e
         const qreal travel = (m_swipeAxis == SwipeAxis::Horizontal)
             ? std::abs(m_swipeDelta.x())
             : std::abs(m_swipeDelta.y());
-        if (travel >= swipeMinDeltaFor(m_activeSwipeFingers, m_swipeAxis)) {
+        if (travel >= swipeMinDelta()) {
             const QString id = resolveSwipeGestureId(m_activeSwipeFingers, m_swipeAxis, m_swipeDelta.x(), m_swipeDelta.y());
             if (!id.isEmpty()) {
                 if (m_swipeAxis == SwipeAxis::Horizontal && isWindowSwitcherGesture(id) && !isOverviewActive()) {
@@ -657,7 +641,7 @@ bool GestureOverrideFilter::swipeGestureEnd(PointerSwipeGestureEndEvent *)
             ? std::abs(m_swipeDelta.x())
             : std::abs(m_swipeDelta.y());
         // Slightly forgiving release threshold for fast flicks
-        if (travel >= swipeMinDeltaFor(m_activeSwipeFingers, m_swipeAxis) * 0.7) {
+        if (travel >= swipeMinDelta() * 0.7) {
             const QString id = resolveSwipeGestureId(m_activeSwipeFingers, m_swipeAxis, m_swipeDelta.x(), m_swipeDelta.y());
             if (!id.isEmpty()) {
                 dispatchGesture(id);

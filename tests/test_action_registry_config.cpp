@@ -43,7 +43,6 @@ private Q_SLOTS:
         QVERIFY(xml.contains(QStringLiteral("name=\"Enabled\"")));
         QVERIFY(xml.contains(QStringLiteral("name=\"SwipeThreshold\"")));
         QVERIFY(xml.contains(QStringLiteral("name=\"PinchThreshold\"")));
-        QVERIFY(xml.contains(QStringLiteral("name=\"Swipe4VerticalThreshold\"")));
         QVERIFY(xml.contains(QStringLiteral("name=\"DebounceMs\"")));
         QVERIFY(xml.contains(QStringLiteral("name=\"AllowCustomCommands\"")));
         QVERIFY(xml.contains(QStringLiteral("name=\"CustomMappings\"")));
@@ -80,7 +79,6 @@ private Q_SLOTS:
         QCOMPARE(registry->property("enabledCount").toInt(), 10);
         QCOMPARE(registry->property("swipeThreshold").toDouble(), 0.55);
         QCOMPARE(registry->property("pinchThreshold").toDouble(), 0.60);
-        QCOMPARE(registry->property("swipe4VerticalThreshold").toDouble(), 0.50);
         QCOMPARE(registry->property("debounceMs").toInt(), 150);
 
         QVariant action;
@@ -103,7 +101,6 @@ private Q_SLOTS:
         cfg.insert(QStringLiteral("AllowCustomCommands"), true);
         cfg.insert(QStringLiteral("SwipeThreshold"), 5);      // clamped to 30%
         cfg.insert(QStringLiteral("PinchThreshold"), 200);   // clamped to 100%
-        cfg.insert(QStringLiteral("Swipe4VerticalThreshold"), 5); // clamped to 30%
         cfg.insert(QStringLiteral("DebounceMs"), 10);        // clamped to 50
         cfg.insert(QStringLiteral("Pinch4InEnabled"), false);
         cfg.insert(QStringLiteral("Swipe3UpActionType"), QStringLiteral("InvalidType"));
@@ -118,7 +115,6 @@ private Q_SLOTS:
         QCOMPARE(registry->property("allowCustomCommands").toBool(), true);
         QCOMPARE(registry->property("swipeThreshold").toDouble(), 0.30);
         QCOMPARE(registry->property("pinchThreshold").toDouble(), 1.00);
-        QCOMPARE(registry->property("swipe4VerticalThreshold").toDouble(), 0.30);
         QCOMPARE(registry->property("debounceMs").toInt(), 50);
 
         // Invalid actionType falls back to default KWinEffect / Overview
