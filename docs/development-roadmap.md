@@ -1,0 +1,81 @@
+# Development Roadmap — KDE-gesture-plugin
+
+- **Project:** KDE-gesture-plugin
+- **Developer:** Srikant Panda
+- **Current Status:** Phase 1 implemented and verified for build/install/load/unload; awaiting manual touchpad gesture confirmation and approval for Phase 2.
+
+---
+
+## Phase 0 — Environment Discovery & Architecture Validation *(Completed)*
+- Inspect OS, session protocol, Plasma/KWin/Qt/KF6/CMake/ECM versions, headers, and tools.
+- Research official KWin declarative effect APIs (`SceneEffect`, `SwipeGestureHandler`, `PinchGestureHandler`, `ShortcutHandler`, `DBusCall`, `Workspace`) and C++ internals (`gestures.h`, `globalshortcuts.h`, `input.h`, `input_event_spy.h`, `plugin.h`).
+- Study `gbytedev/kwin-gestures` strictly for architectural reference.
+- Validate QML vs C++ responsibilities, conflict behavior, and ABI trade-offs.
+- Produce `README.md`, `docs/architecture.md`, `docs/requirements.md`, and `docs/development-roadmap.md`.
+- **Exit gate:** Architecture and scope approved by developer.
+
+---
+
+## Phase 1 — Minimal Declarative Effect Prototype *(Implemented — awaiting manual touchpad verification)*
+**Goal:** Prove KWin discovery, loading, clean lifecycle, and three-finger horizontal swipe logging without executing desktop actions or altering user configuration.
+
+- Created `.gitignore`, `CMakeLists.txt` (ECM + `KF6Package`), `effect/metadata.json`, and minimal headless `effect/contents/ui/main.qml` (`SceneEffect`, `visible: false`).
+- Registered `SwipeGestureHandler` instances for 3-finger touchpad swipe left and right, logging via `console.info`.
+- Verified user-local install to `~/.local/share/kwin/effects/kde-gesture-plugin`, KWin discovery, `isEffectSupported`, transient `loadEffect`/`unloadEffect`, and zero QML warnings in `plasma-kwin_wayland` journal logs.
+- **Pending manual verification:** Physical 3-finger horizontal touchpad swipe logging and confirming existing Plasma gestures continue to work.
+- **Note:** Remaining 6 default gestures, `contents/config/main.xml`, action dispatch, and `reconfigureEffect` validation are deferred to Phase 2.
+
+---
+
+## Phase 2 — Config-Driven Engine & Action Dispatcher
+**Goal:** Make all mappings fully configurable, validated, and decoupled from defaults.
+
+- Implement `ConfigStore.qml`:
+  - Versioned JSON mapping parser (`SchemaVersion: 1`).
+  - Default seeding when config is empty.
+  - Defensive validation and duplicate detection.
+- Implement `GestureRegistry.qml`:
+  - Clean rebuild of active handlers on `configurationChanged` / `Enabled` toggle.
+- Implement `ActionDispatcher.qml`:
+  - Pluggable handlers for `workspace_slot`, `global_shortcut` (`DBusCall` → `org.kde.kglobalaccel`), and `none`.
+  - Structured error logging for unknown/unavailable actions.
+- Add shared `default-gestures.json` and automated validation tests for config parsing and duplicate checks.
+- **Exit criteria:** Editing `kwinrc` + calling `reconfigureEffect` remaps any gesture to any supported action live without restarting KWin.
+
+---
+
+## Phase 3 — Native Kirigami System Settings Module (KCM)
+**Goal:** Deliver a polished, standalone KDE System Settings UI with zero `libkwin` coupling.
+
+- Set up root `CMakeLists.txt` using ECM, Qt 6, and KF6 (`KCMUtils`, `KConfig`, `KCoreAddons`, `KI18n`, `Kirigami`).
+- Implement `kcm/` (`KQuickConfigModule` / `KQuickManagedConfigModule`):
+  - Dynamic gesture mapping list (add, edit, enable/disable, delete, reset to defaults).
+  - Live `org.kde.kglobalaccel` shortcut browser over D-Bus.
+  - Internal duplicate prevention and built-in KWin collision warnings (`ConflictChecker`).
+  - Save triggers `org.kde.kwin.Effects.reconfigureEffect("kde-gesture-plugin")`.
+- Validate build, install paths, desktop metadata (`desktop-file-validate`), and QML linting (`/usr/lib/qt6/bin/qmllint`).
+- **Exit criteria:** Full end-to-end editing in System Settings persists to `kwinrc` and updates active gestures immediately.
+
+---
+
+## Phase 4 — Polish, Edge Cases & Packaging
+**Goal:** Production-grade reliability and distribution readiness.
+
+- Optional advanced actions: curated `dbus_call` support, touchscreen swipe toggle, per-application conditional dispatch (`Workspace.activeWindow.resourceClass`).
+- Localization hooks (`i18n` / `ki18n`) and accessibility pass on the Kirigami KCM.
+- Documentation for installation, Arch Linux `PKGBUILD` template (optional), troubleshooting (`libinput debug-events`, KWin logging rules), and recovery.
+- Verify behavior across screen lock, sleep/resume, multi-monitor, and KWin restarts.
+- **Exit criteria:** Zero critical bugs, clean uninstall/recovery verified, v1.0 release ready.
+
+---
+
+## Phase 5 (Optional / Future) — Native C++ `InputEventFilter` Backend
+**Trigger:** Only pursue if real-world usage confirms a hard requirement for features impossible in public QML APIs:
+- Blocking/overriding KWin's built-in 3-finger and 4-finger gestures.
+- Hold gestures or custom drag/scale activation thresholds.
+- Velocity or mid-gesture direction-change triggers.
+
+**Prerequisites:**
+- Install `vulkan-headers` (required by `KWinConfig.cmake`).
+- Accept maintenance cost of rebuilding against `KWIN_PLUGIN_VERSION_STRING` on every KWin release.
+- Reuse the exact `GestureMappings` config schema and Kirigami KCM from Phases 2–3.

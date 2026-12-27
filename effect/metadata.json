@@ -1,0 +1,18 @@
+{
+    "KPackageStructure": "KWin/Effect",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Srikant Panda"
+            }
+        ],
+        "Category": "Window Management",
+        "Description": "Minimal native KWin declarative effect that detects and logs three-finger horizontal swipe gestures (Phase 1 prototype).",
+        "EnabledByDefault": false,
+        "Id": "kde-gesture-plugin",
+        "License": "GPL-2.0-or-later",
+        "Name": "KDE Gesture Plugin"
+    },
+    "X-KDE-Ordering": 60,
+    "X-Plasma-API": "declarativescript"
+}
