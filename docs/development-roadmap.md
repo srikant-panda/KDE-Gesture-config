@@ -2,7 +2,7 @@
 
 - **Project:** KDE-gesture-plugin
 - **Developer:** Srikant Panda
-- **Current Status:** Phase 2 recognition engine implemented and verified in isolated KWin `6.8.4` virtual session; awaiting manual 8-gesture touchpad verification and approval for Phase 3 (config-driven engine & action dispatcher).
+- **Current Status:** Phase 3 (Action Registry & Executor, `v0.3.0`) implemented and verified in isolated KWin `6.8.4` virtual session; awaiting manual live action verification and approval for Phase 4 (KConfig persistence / Settings KCM).
 
 ---
 
@@ -39,24 +39,19 @@
 
 ---
 
-## Next Phase — Config-Driven Engine & Action Dispatcher
-**Goal:** Make all mappings fully configurable, validated, and decoupled from defaults.
+## Phase 3 — Action Registry & Executor *(Implemented — awaiting manual live action verification)*
+**Goal:** Execute native KWin/Plasma desktop actions for all eight recognized gestures without a KCM, raw input simulation, or shell execution.
 
-- Implement `ConfigStore.qml`:
-  - Versioned JSON mapping parser (`SchemaVersion: 1`).
-  - Default seeding when config is empty.
-  - Defensive validation and duplicate detection.
-- Implement `GestureRegistry.qml`:
-  - Clean rebuild of active handlers on `configurationChanged` / `Enabled` toggle.
-- Implement `ActionDispatcher.qml`:
-  - Pluggable handlers for `workspace_slot`, `global_shortcut` (`DBusCall` → `org.kde.kglobalaccel`), and `none`.
-  - Structured error logging for unknown/unavailable actions.
-- Add shared `default-gestures.json` and automated validation tests for config parsing and duplicate checks.
-- **Exit criteria:** Editing `kwinrc` + calling `reconfigureEffect` remaps any gesture to any supported action live without restarting KWin.
+- Added `effect/contents/ui/ActionRegistry.qml` mapping `gestureId` → `{ actionType, actionValue }` with duplicate/validation checks and `schemaVersion: "1.0"`.
+- Added `effect/contents/ui/ActionExecutor.qml` using dynamic async `KWinComponents.DBusCall` (`QDBusPendingCallWatcher`, zero deadlock risk) with `150 ms` debounce, error logging, and safe cleanup.
+- Wired `effect/contents/ui/main.qml` to connect `GestureRecognizerSet.gestureDetected` → `ActionExecutor.executeGesture` and gated noisy cancellation debug logs behind `verboseCancelLogs: false`.
+- Bumped `effect/metadata.json` (`"Version": "0.3.0"`) and `CMakeLists.txt` (`0.3.0`).
+- Preserved `GestureRecognizerSet.qml` untouched.
+- Verified clean build, install, and repeated load/unload cycles in isolated `dbus-run-session -- kwin_wayland --virtual` (`Plugin loaded v0.3.0 (8 gesture recognizers, 8 action mappings)`, zero errors).
 
 ---
 
-## Phase 3 — Native Kirigami System Settings Module (KCM)
+## Next Phase — KConfig Persistence & Native Kirigami KCM
 **Goal:** Deliver a polished, standalone KDE System Settings UI with zero `libkwin` coupling.
 
 - Set up root `CMakeLists.txt` using ECM, Qt 6, and KF6 (`KCMUtils`, `KConfig`, `KCoreAddons`, `KI18n`, `Kirigami`).

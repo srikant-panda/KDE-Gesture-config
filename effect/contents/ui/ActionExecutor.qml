@@ -1,0 +1,179 @@
+/*
+    SPDX-FileCopyrightText: 2026 Srikant Panda
+
+    SPDX-License-Identifier: GPL-2.0-or-later
+*/
+
+import QtQuick
+import org.kde.kwin as KWinComponents
+
+/*
+ * Executes mapped desktop actions in response to gestureDetected signals
+ * using native, safe KWin/Plasma D-Bus interfaces (no raw input simulation
+ * and no arbitrary shell execution).
+ */
+Item {
+    id: root
+
+    visible: false
+
+    required property ActionRegistry registry
+
+    // Executor-level debounce to guard against accidental double-execution
+    // from bouncy multi-finger gestures.
+    property int debounceMs: 150
+
+    property var _lastExecutedByGesture: ({})
+
+    // Verified org.kde.kglobalaccel (/component/kwin) shortcut names on Plasma 6.8.4.
+    readonly property var _windowShortcuts: ({
+        "PreviousWindow": "Walk Through Windows (Reverse)",
+        "NextWindow": "Walk Through Windows",
+        "Minimize": "Window Minimize",
+        "Maximize": "Window Maximize"
+    })
+
+    readonly property var _desktopShortcuts: ({
+        "Previous": "Switch to Previous Desktop",
+        "Next": "Switch to Next Desktop"
+    })
+
+    // Overview and Show Desktop are toggled via KWin's global shortcuts rather than
+    // org.kde.kwin.Effects.toggleEffect (which loads/unloads an effect plugin instead
+    // of activating its UI state).
+    readonly property var _effectShortcuts: ({
+        "Overview": "Overview",
+        "ShowDesktop": "Show Desktop"
+    })
+
+    Component {
+        id: dbusCallComponent
+
+        KWinComponents.DBusCall {
+            property string description: ""
+
+            onFinished: {
+                destroy();
+            }
+
+            onFailed: {
+                console.warn("KDE-gesture-plugin: D-Bus call failed for", description,
+                             "(" + service + " " + path + " " + dbusInterface + "." + method + ")");
+                destroy();
+            }
+        }
+    }
+
+    function executeGesture(gestureId, gestureLabel) {
+        if (!registry) {
+            console.warn("KDE-gesture-plugin: ActionRegistry is not configured");
+            return;
+        }
+
+        const action = registry.getAction(gestureId);
+        if (!action) {
+            console.warn("KDE-gesture-plugin: No action mapped for gesture:", gestureId, "(" + gestureLabel + ")");
+            return;
+        }
+
+        const now = Date.now();
+        const lastMs = _lastExecutedByGesture[gestureId] || 0;
+        if (now - lastMs < debounceMs) {
+            console.debug("KDE-gesture-plugin: Debounced duplicate execution for", gestureLabel);
+            return;
+        }
+
+        const updated = Object.assign({}, _lastExecutedByGesture);
+        updated[gestureId] = now;
+        _lastExecutedByGesture = updated;
+
+        const actionType = action.actionType;
+        const actionValue = action.actionValue;
+        console.info("KDE-gesture-plugin: Executing " + actionType + " (" + actionValue + ") for " + gestureLabel);
+
+        try {
+            if (actionType === "WindowManagement") {
+                _executeWindowManagement(actionValue, gestureLabel);
+            } else if (actionType === "VirtualDesktop") {
+                _executeVirtualDesktop(actionValue, gestureLabel);
+            } else if (actionType === "KWinEffect") {
+                _executeKWinEffect(actionValue, gestureLabel);
+            } else {
+                console.warn("KDE-gesture-plugin: Unsupported actionType:", actionType, "for", gestureLabel);
+            }
+        } catch (err) {
+            console.warn("KDE-gesture-plugin: Error executing", actionType, "(" + actionValue + ") for",
+                         gestureLabel + ":", err);
+        }
+    }
+
+    function _executeWindowManagement(value, label) {
+        const shortcut = _windowShortcuts[value];
+        if (!shortcut) {
+            console.warn("KDE-gesture-plugin: Unsupported WindowManagement value:", value, "for", label);
+            return;
+        }
+        _invokeKWinShortcut(shortcut, "WindowManagement(" + value + ") [" + label + "]");
+    }
+
+    function _executeVirtualDesktop(value, label) {
+        const shortcut = _desktopShortcuts[value];
+        if (!shortcut) {
+            console.warn("KDE-gesture-plugin: Unsupported VirtualDesktop value:", value, "for", label);
+            return;
+        }
+        _invokeKWinShortcut(shortcut, "VirtualDesktop(" + value + ") [" + label + "]");
+    }
+
+    function _executeKWinEffect(value, label) {
+        const shortcut = _effectShortcuts[value];
+        if (shortcut) {
+            _invokeKWinShortcut(shortcut, "KWinEffect(" + value + ") [" + label + "]");
+            return;
+        }
+
+        // Fallback for toggleable KWin effect plugins addressed by plugin ID
+        if (typeof value === "string" && value.length > 0) {
+            _invokeDBus(
+                "org.kde.KWin",
+                "/Effects",
+                "org.kde.kwin.Effects",
+                "toggleEffect",
+                [value],
+                "KWinEffect.toggleEffect(" + value + ") [" + label + "]"
+            );
+            return;
+        }
+
+        console.warn("KDE-gesture-plugin: Unsupported KWinEffect value:", value, "for", label);
+    }
+
+    function _invokeKWinShortcut(shortcutName, description) {
+        _invokeDBus(
+            "org.kde.kglobalaccel",
+            "/component/kwin",
+            "org.kde.kglobalaccel.Component",
+            "invokeShortcut",
+            [shortcutName],
+            description
+        );
+    }
+
+    function _invokeDBus(service, path, dbusInterface, method, args, description) {
+        const callObj = dbusCallComponent.createObject(root, {
+            service: service,
+            path: path,
+            dbusInterface: dbusInterface,
+            method: method,
+            arguments: args,
+            description: description
+        });
+
+        if (!callObj) {
+            console.warn("KDE-gesture-plugin: Failed to allocate DBusCall for", description);
+            return;
+        }
+
+        callObj.call();
+    }
+}

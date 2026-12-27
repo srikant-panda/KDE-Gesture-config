@@ -7,11 +7,12 @@
             }
         ],
         "Category": "Window Management",
-        "Description": "Native KWin declarative effect that detects and logs multi-finger touchpad swipe and pinch gestures (Phase 2 recognition engine).",
+        "Description": "Native KWin declarative effect with multi-finger touchpad gesture recognition, action registry, and safe D-Bus action executor (Phase 3).",
         "EnabledByDefault": false,
         "Id": "kde-gesture-plugin",
         "License": "GPL-2.0-or-later",
-        "Name": "KDE Gesture Plugin"
+        "Name": "KDE Gesture Plugin",
+        "Version": "0.3.0"
     },
     "X-KDE-Ordering": 60,
     "X-Plasma-API": "declarativescript"
