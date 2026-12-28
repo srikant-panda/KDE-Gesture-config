@@ -34,16 +34,16 @@ KCM.SimpleKCM {
 
     Kirigami.PromptDialog {
         id: customCommandConfirmDialog
+        parent: QQC2.Overlay.overlay
+        anchors.centerIn: parent
+        modal: true
+        preferredWidth: Kirigami.Units.gridUnit * 22
         title: i18n("Allow Apps & Commands?")
         subtitle: i18n("Gestures set to 'App / Command' will open the chosen app directly. Only commands saved in your settings are allowed, and shell tricks (like ;, |, or bash) are blocked.")
         standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
 
         onAccepted: {
             kcm.allowCustomCommands = true;
-        }
-
-        onRejected: {
-            allowCommandsSwitch.checked = false;
         }
     }
 
@@ -80,10 +80,10 @@ KCM.SimpleKCM {
                     text: checked ? i18n("Allowed") : i18n("Off")
                     checked: kcm.allowCustomCommands
                     onToggled: {
-                        if (checked && !kcm.allowCustomCommands) {
-                            checked = false;
+                        if (!kcm.allowCustomCommands) {
+                            allowCommandsSwitch.checked = Qt.binding(() => kcm.allowCustomCommands);
                             customCommandConfirmDialog.open();
-                        } else if (!checked) {
+                        } else {
                             kcm.allowCustomCommands = false;
                         }
                     }
