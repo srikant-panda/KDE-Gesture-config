@@ -204,10 +204,15 @@ kbuildsycoca6 --noincremental
 ## Updating After Pulling Changes or Upgrading KWin
 
 ```bash
-git pull
-./install.sh
-# Then log out and log back in once
+chmod +x update.sh
+./update.sh
 ```
+
+`update.sh` checks GitHub for new commits, safely pulls updates (without overwriting local edits), automatically rebuilds if KWin was upgraded, clears the QML cache, and reinstalls to `~/.local/`.
+
+Useful flags:
+- `./update.sh --rebuild` — force a rebuild/reinstall even if already up to date (e.g. after upgrading KWin).
+- `./update.sh --test` — run the QTest suite during the update.
 
 ## Uninstalling
 
@@ -267,6 +272,7 @@ kwriteconfig6 --file kwinrc --group Plugins --key kde-gesture-pluginEnabled fals
 KDE-gesture-plugin/
 ├── CMakeLists.txt            # Top-level CMake build (auto-enables native plugin if KWin dev found)
 ├── install.sh                # Distro-independent user-level installer, dep checker & uninstaller
+├── update.sh                 # Safe one-command updater (git pull + rebuild + reinstall)
 ├── effect/                   # Declarative QML KWin fallback effect (KConfigXT + ActionRegistry)
 ├── kwin-plugin/              # Optional native C++ KWin InputEventFilter override plugin
 ├── kcm/                      # Kirigami System Settings module (kcm_kde_gesture_plugin)
