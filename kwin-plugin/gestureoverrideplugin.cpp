@@ -21,6 +21,9 @@
 #include <QDebug>
 #include <QGuiApplication>
 #include <QMetaObject>
+#include <QProcess>
+#include <QRegularExpression>
+#include <QStandardPaths>
 #include <QWindow>
 
 #include <algorithm>
@@ -59,6 +62,10 @@ constexpr qreal kBaseSwipeDelta = 110.0;
 constexpr qreal kBasePinchScaleDelta = 0.22;
 constexpr qreal kAxisLockThreshold = 10.0;
 constexpr qint64 kBrightnessSendIntervalMs = 16;
+constexpr qint64 kVolumeSendIntervalMs = 25;
+constexpr auto kOsdService = "org.kde.plasmashell";
+constexpr auto kOsdPath = "/org/kde/osdService";
+constexpr auto kOsdIface = "org.kde.osdService";
 constexpr auto kPowerService = "org.kde.Solid.PowerManagement";
 constexpr auto kBrightnessPath = "/org/kde/Solid/PowerManagement/Actions/BrightnessControl";
 constexpr auto kBrightnessIface = "org.kde.Solid.PowerManagement.Actions.BrightnessControl";
@@ -100,8 +107,20 @@ GestureOverrideFilter::GestureOverrideFilter()
     , m_watcher(KConfigWatcher::create(m_config))
 {
     m_clock.start();
+    const QString wpctl = QStandardPaths::findExecutable(QStringLiteral("wpctl"));
+    if (!wpctl.isEmpty()) {
+        m_volumeBackend = VolumeBackend::Wpctl;
+        m_volumeToolPath = wpctl;
+    } else {
+        const QString pactl = QStandardPaths::findExecutable(QStringLiteral("pactl"));
+        if (!pactl.isEmpty()) {
+            m_volumeBackend = VolumeBackend::Pactl;
+            m_volumeToolPath = pactl;
+        }
+    }
     reloadConfig();
     refreshBrightnessStateAsync();
+    refreshVolumeStateAsync();
 
     QObject::connect(m_watcher.data(), &KConfigWatcher::configChanged, m_watcher.data(),
                      [this](const KConfigGroup &group, const QByteArrayList &) {
@@ -354,10 +373,134 @@ void GestureOverrideFilter::applyBrightnessPercentDelta(bool flushPending)
     }
 }
 
-void GestureOverrideFilter::applyVolumePercentDelta()
+void GestureOverrideFilter::refreshVolumeStateAsync()
 {
-    // Consume 5% chunks first with normal volume shortcuts (fast + native OSD),
-    // then apply remaining whole 1% steps for smooth pixel-accurate tracking.
+    if (m_volumeBackend == VolumeBackend::None || m_volumeFetchInFlight || m_volumeSetInFlight) {
+        return;
+    }
+    m_volumeFetchInFlight = true;
+
+    auto *proc = new QProcess(m_watcher.data());
+    QStringList args;
+    if (m_volumeBackend == VolumeBackend::Wpctl) {
+        args = {QStringLiteral("get-volume"), QStringLiteral("@DEFAULT_AUDIO_SINK@")};
+    } else {
+        args = {QStringLiteral("get-sink-volume"), QStringLiteral("@DEFAULT_SINK@")};
+    }
+
+    QObject::connect(proc, &QProcess::finished, m_watcher.data(),
+                     [this, proc](int exitCode, QProcess::ExitStatus exitStatus) {
+                         m_volumeFetchInFlight = false;
+                         if (exitStatus == QProcess::NormalExit && exitCode == 0 && !m_systemControlSession) {
+                             const QString out = QString::fromUtf8(proc->readAllStandardOutput());
+                             int parsed = -1;
+                             if (m_volumeBackend == VolumeBackend::Wpctl) {
+                                 static const QRegularExpression re(QStringLiteral("Volume:\\s*([0-9]+(?:\\.[0-9]+)?)"));
+                                 const auto m = re.match(out);
+                                 if (m.hasMatch()) {
+                                     parsed = static_cast<int>(std::llround(m.captured(1).toDouble() * 100.0));
+                                 }
+                             } else {
+                                 static const QRegularExpression re(QStringLiteral("([0-9]+)%"));
+                                 const auto m = re.match(out);
+                                 if (m.hasMatch()) {
+                                     parsed = m.captured(1).toInt();
+                                 }
+                             }
+                             if (parsed >= 0) {
+                                 m_cachedVolumePercent = std::clamp(parsed, 0, 100);
+                                 m_hasVolumeValue = true;
+                             }
+                         }
+                         proc->deleteLater();
+                     });
+    QObject::connect(proc, &QProcess::errorOccurred, m_watcher.data(),
+                     [this, proc](QProcess::ProcessError) {
+                         m_volumeFetchInFlight = false;
+                         proc->deleteLater();
+                     });
+
+    proc->start(m_volumeToolPath, args);
+}
+
+void GestureOverrideFilter::showVolumeOsd(int percent) const
+{
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        QString::fromLatin1(kOsdService),
+        QString::fromLatin1(kOsdPath),
+        QString::fromLatin1(kOsdIface),
+        QStringLiteral("volumeChanged"));
+    msg << std::clamp(percent, 0, 100);
+    QDBusConnection::sessionBus().asyncCall(msg);
+}
+
+void GestureOverrideFilter::flushPendingVolume()
+{
+    if (m_volumeBackend == VolumeBackend::None || !m_volumeDirty || !m_hasVolumeValue || m_volumeSetInFlight) {
+        return;
+    }
+    const int target = std::clamp(m_cachedVolumePercent, 0, 100);
+    m_volumeDirty = false;
+    if (target == m_lastSentVolumePercent) {
+        return;
+    }
+    m_lastSentVolumePercent = target;
+    m_lastVolumeSendMs = m_clock.elapsed();
+    m_volumeSetInFlight = true;
+
+    // Show Plasma's native visual OSD immediately with zero feedback sound.
+    showVolumeOsd(target);
+
+    auto *proc = new QProcess(m_watcher.data());
+    QStringList args;
+    if (m_volumeBackend == VolumeBackend::Wpctl) {
+        args = {QStringLiteral("set-volume"), QStringLiteral("-l"), QStringLiteral("1.0"),
+                QStringLiteral("@DEFAULT_AUDIO_SINK@"), QStringLiteral("%1%").arg(target)};
+    } else {
+        args = {QStringLiteral("set-sink-volume"), QStringLiteral("@DEFAULT_SINK@"),
+                QStringLiteral("%1%").arg(target)};
+    }
+
+    QObject::connect(proc, &QProcess::finished, m_watcher.data(),
+                     [this, proc](int, QProcess::ExitStatus) {
+                         m_volumeSetInFlight = false;
+                         proc->deleteLater();
+                         if (m_volumeDirty) {
+                             flushPendingVolume();
+                         }
+                     });
+    QObject::connect(proc, &QProcess::errorOccurred, m_watcher.data(),
+                     [this, proc](QProcess::ProcessError) {
+                         m_volumeSetInFlight = false;
+                         proc->deleteLater();
+                     });
+
+    proc->start(m_volumeToolPath, args);
+}
+
+void GestureOverrideFilter::applyVolumePercentDelta(bool flushPending)
+{
+    // Silent volume control for gestures: adjust PipeWire/PulseAudio directly via
+    // wpctl/pactl and display Plasma's visual OSD without triggering kmix's
+    // volume-change feedback sound. Hardware volume keys keep their sound intact.
+    if (m_volumeBackend != VolumeBackend::None && m_hasVolumeValue) {
+        const int wholeDelta = static_cast<int>(std::trunc(m_systemPercentAccum));
+        if (wholeDelta != 0) {
+            const int next = std::clamp(m_cachedVolumePercent + wholeDelta, 0, 100);
+            m_systemPercentAccum -= static_cast<qreal>(wholeDelta);
+            if (next != m_cachedVolumePercent) {
+                m_cachedVolumePercent = next;
+                m_volumeDirty = true;
+            }
+        }
+        const qint64 now = m_clock.elapsed();
+        if (m_volumeDirty && (flushPending || (now - m_lastVolumeSendMs) >= kVolumeSendIntervalMs)) {
+            flushPendingVolume();
+        }
+        return;
+    }
+
+    // Fallback if neither wpctl nor pactl is available (or initial read hasn't completed).
     int bigSteps = 0;
     while (std::abs(m_systemPercentAccum) >= 5.0 && bigSteps < 6) {
         const bool up = m_systemPercentAccum > 0;
@@ -415,7 +558,7 @@ void GestureOverrideFilter::applyContinuousSystemControl(qreal deltaY, bool flus
     if (isBrightness) {
         applyBrightnessPercentDelta(flushPending);
     } else {
-        applyVolumePercentDelta();
+        applyVolumePercentDelta(flushPending);
     }
 }
 
@@ -431,6 +574,7 @@ void GestureOverrideFilter::resetSwipeState()
     m_lastSystemGestureId.clear();
     m_brightnessDirty = false;
     m_lastSentBrightness = -1;
+    m_lastSentVolumePercent = -1;
     m_swipeAxis = SwipeAxis::None;
     m_swipeDelta = QPointF();
 }
@@ -777,6 +921,7 @@ bool GestureOverrideFilter::swipeGestureBegin(PointerSwipeGestureBeginEvent *eve
         && (isContinuousSystemGesture(QStringLiteral("swipe-4-up"))
             || isContinuousSystemGesture(QStringLiteral("swipe-4-down")))) {
         refreshBrightnessStateAsync();
+        refreshVolumeStateAsync();
     }
     return true; // Consume so KDE's built-in gesture handler does NOT also fire
 }
@@ -894,6 +1039,7 @@ bool GestureOverrideFilter::swipeGestureEnd(PointerSwipeGestureEndEvent *)
 
     if (m_systemControlSession) {
         flushPendingBrightness();
+        flushPendingVolume();
         resetSwipeState();
         return true;
     }

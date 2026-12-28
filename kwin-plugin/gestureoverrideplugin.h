@@ -87,10 +87,13 @@ private:
 
     // Fast continuous Volume / Brightness helpers
     void refreshBrightnessStateAsync();
+    void refreshVolumeStateAsync();
     void applyContinuousSystemControl(qreal deltaY, bool flushPending);
     void applyBrightnessPercentDelta(bool flushPending);
-    void applyVolumePercentDelta();
+    void applyVolumePercentDelta(bool flushPending);
     void flushPendingBrightness();
+    void flushPendingVolume();
+    void showVolumeOsd(int percent) const;
 
     void dispatchGesture(const QString &gestureId);
     void executeRule(const GestureRule &rule);
@@ -136,6 +139,22 @@ private:
     int m_cachedBrightnessMax = 0;
     int m_lastSentBrightness = -1;
     qint64 m_lastBrightnessSendMs = 0;
+
+    // Cached silent volume state (wpctl / pactl + Plasma osdService; no feedback sound)
+    enum class VolumeBackend {
+        None,
+        Wpctl,
+        Pactl,
+    };
+    VolumeBackend m_volumeBackend = VolumeBackend::None;
+    QString m_volumeToolPath;
+    bool m_hasVolumeValue = false;
+    bool m_volumeFetchInFlight = false;
+    bool m_volumeSetInFlight = false;
+    bool m_volumeDirty = false;
+    int m_cachedVolumePercent = 0;
+    int m_lastSentVolumePercent = -1;
+    qint64 m_lastVolumeSendMs = 0;
 
     // Active pinch tracking
     int m_activePinchFingers = 0;
