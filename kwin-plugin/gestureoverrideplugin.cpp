@@ -9,8 +9,11 @@
 #include <KConfigGroup>
 
 #include <effect/effecthandler.h>
+#include <effect/effecttogglablestate.h>
+#include <core/inputdevice.h>
 #include <core/output.h>
 #include <input_event.h>
+#include <virtualdesktops.h>
 #include <workspace.h>
 
 #include <QDBusConnection>
@@ -61,6 +64,11 @@ constexpr auto kConfigGroupName = "Effect-kde-gesture-plugin";
 constexpr qreal kBaseSwipeDelta = 110.0;
 constexpr qreal kBasePinchScaleDelta = 0.22;
 constexpr qreal kAxisLockThreshold = 10.0;
+constexpr qint64 kFingerScrollGraceMs = 45;
+constexpr qreal kFingerScrollGraceDelta = 18.0;
+constexpr qreal kRealtimeCommitProgress = 0.25;
+constexpr qreal kRealtimeFlickMinProgress = 0.08;
+constexpr qreal kRealtimeFlickVelocity = 3.0;
 constexpr qint64 kBrightnessSendIntervalMs = 16;
 constexpr qint64 kVolumeSendIntervalMs = 25;
 constexpr auto kOsdService = "org.kde.plasmashell";
@@ -229,6 +237,208 @@ bool GestureOverrideFilter::isContinuousSystemGesture(const QString &gestureId) 
         || it->actionValue == QLatin1String("VolumeDown")
         || it->actionValue == QLatin1String("BrightnessUp")
         || it->actionValue == QLatin1String("BrightnessDown");
+}
+
+bool GestureOverrideFilter::isRealtimeOverviewGesture(const QString &gestureId, bool inOverview) const
+{
+    const auto it = m_rules.constFind(gestureId);
+    if (it == m_rules.constEnd() || !it->enabled) {
+        return false;
+    }
+    if (!inOverview) {
+        return it->actionType == QLatin1String("KWinEffect") && it->actionValue == QLatin1String("Overview");
+    }
+    if (it->actionType == QLatin1String("KWinEffect")) {
+        return it->actionValue == QLatin1String("Overview") || it->actionValue == QLatin1String("ShowDesktop");
+    }
+    if (it->actionType == QLatin1String("WindowManagement")) {
+        return it->actionValue == QLatin1String("Minimize")
+            || it->actionValue == QLatin1String("Maximize")
+            || it->actionValue == QLatin1String("Close");
+    }
+    return false;
+}
+
+bool GestureOverrideFilter::isRealtimeDesktopGesture(const QString &gestureId, bool inOverview) const
+{
+    const auto it = m_rules.constFind(gestureId);
+    if (it == m_rules.constEnd() || !it->enabled) {
+        return false;
+    }
+    if (inOverview && (gestureId == QLatin1String("swipe-3-left") || gestureId == QLatin1String("swipe-3-right")
+                       || gestureId == QLatin1String("swipe-4-left") || gestureId == QLatin1String("swipe-4-right"))) {
+        return true;
+    }
+    return it->actionType == QLatin1String("VirtualDesktop")
+        && (it->actionValue == QLatin1String("Next") || it->actionValue == QLatin1String("Previous"));
+}
+
+EffectTogglableState *GestureOverrideFilter::findOverviewState() const
+{
+    if (!KWin::effects) {
+        return nullptr;
+    }
+    Effect *overview = KWin::effects->findEffect(QStringLiteral("overview"));
+    if (!overview) {
+        return nullptr;
+    }
+    const auto states = overview->findChildren<EffectTogglableState *>();
+    for (EffectTogglableState *st : states) {
+        if (st && st->toggleAction() && st->toggleAction()->objectName() == QLatin1String("Overview")) {
+            return st;
+        }
+    }
+    return states.isEmpty() ? nullptr : states.first();
+}
+
+qreal GestureOverrideFilter::overviewDragDistance() const
+{
+    return std::max<qreal>(90.0, 220.0 * (static_cast<qreal>(m_swipeThresholdPercent) / 100.0));
+}
+
+qreal GestureOverrideFilter::desktopDragDistance() const
+{
+    return std::max<qreal>(110.0, 260.0 * (static_cast<qreal>(m_swipeThresholdPercent) / 100.0));
+}
+
+bool GestureOverrideFilter::desktopLeftIsNext(const QString &gestureId, bool inOverview) const
+{
+    if (inOverview || gestureId.startsWith(QLatin1String("swipe-4-"))) {
+        const auto mirrorIt = m_rules.constFind(QStringLiteral("swipe-4-left"));
+        if (mirrorIt != m_rules.constEnd() && mirrorIt->actionType == QLatin1String("VirtualDesktop")
+            && (mirrorIt->actionValue == QLatin1String("Next") || mirrorIt->actionValue == QLatin1String("Previous"))) {
+            return mirrorIt->actionValue == QLatin1String("Next");
+        }
+        return true;
+    }
+    const auto leftIt = m_rules.constFind(gestureId.startsWith(QLatin1String("swipe-3-"))
+                                              ? QStringLiteral("swipe-3-left")
+                                              : gestureId);
+    if (leftIt != m_rules.constEnd() && leftIt->actionType == QLatin1String("VirtualDesktop")) {
+        return leftIt->actionValue == QLatin1String("Next");
+    }
+    return true;
+}
+
+void GestureOverrideFilter::updateOverviewSession(qreal /*deltaY*/)
+{
+    if (!m_overviewState) {
+        return;
+    }
+    const qreal dist = overviewDragDistance();
+    if (m_overviewOpening) {
+        m_overviewFactor = std::clamp(-m_swipeDelta.y() / dist, 0.0, 1.0);
+        m_overviewState->setStatus(EffectTogglableState::Status::Activating);
+    } else {
+        m_overviewFactor = std::clamp(1.0 - (m_swipeDelta.y() / dist), 0.0, 1.0);
+        m_overviewState->setStatus(EffectTogglableState::Status::Deactivating);
+    }
+    m_overviewState->setInProgress(true);
+    m_overviewState->setPartialActivationFactor(m_overviewFactor);
+}
+
+void GestureOverrideFilter::finishOverviewSession(bool cancelled)
+{
+    EffectTogglableState *state = m_overviewState;
+    m_overviewState = nullptr;
+    m_overviewSession = false;
+    if (!state) {
+        return;
+    }
+
+    if (cancelled) {
+        if (m_overviewOpening) {
+            state->deactivate();
+        } else {
+            state->activate();
+        }
+        return;
+    }
+
+    if (m_overviewOpening) {
+        const bool commit = (m_overviewFactor >= kRealtimeCommitProgress)
+            || (m_lastSwipeDelta.y() <= -kRealtimeFlickVelocity && m_overviewFactor >= kRealtimeFlickMinProgress);
+        if (commit) {
+            if (isShowingDesktop() && KWin::workspace()) {
+                KWin::workspace()->setShowingDesktop(false, true);
+            }
+            state->activate();
+        } else {
+            state->deactivate();
+        }
+    } else {
+        const qreal closedAmount = 1.0 - m_overviewFactor;
+        const bool commit = (closedAmount >= kRealtimeCommitProgress)
+            || (m_lastSwipeDelta.y() >= kRealtimeFlickVelocity && closedAmount >= kRealtimeFlickMinProgress);
+        if (commit) {
+            state->deactivate();
+        } else {
+            state->activate();
+        }
+    }
+}
+
+void GestureOverrideFilter::updateDesktopSession(qreal /*deltaX*/)
+{
+    VirtualDesktopManager *vdm = VirtualDesktopManager::self();
+    if (!vdm || !m_desktopStart) {
+        return;
+    }
+
+    const qreal dist = desktopDragDistance();
+    qreal rawOffset = (-m_swipeDelta.x() / dist) * (m_desktopLeftNext ? 1.0 : -1.0);
+
+    const bool wrap = vdm->isNavigationWrappingAround();
+    if (rawOffset > 0.0 && !wrap && !vdm->next(m_desktopStart, false)) {
+        rawOffset = std::min<qreal>(rawOffset * 0.2, 0.20);
+    } else if (rawOffset < 0.0 && !wrap && !vdm->previous(m_desktopStart, false)) {
+        rawOffset = std::max<qreal>(rawOffset * 0.2, -0.20);
+    }
+
+    m_desktopOffset = std::clamp(rawOffset, -0.99, 0.99);
+    Q_EMIT vdm->currentChanging(m_desktopStart, QPointF(m_desktopOffset, 0.0), m_desktopOutput);
+}
+
+void GestureOverrideFilter::finishDesktopSession(bool cancelled)
+{
+    VirtualDesktopManager *vdm = VirtualDesktopManager::self();
+    VirtualDesktop *startDesktop = m_desktopStart;
+    LogicalOutput *output = m_desktopOutput;
+    const qreal finalOffset = m_desktopOffset;
+    const bool leftNext = m_desktopLeftNext;
+    m_desktopSession = false;
+    m_desktopStart = nullptr;
+    m_desktopOutput = nullptr;
+    m_desktopOffset = 0.0;
+
+    if (!vdm || !startDesktop) {
+        return;
+    }
+    if (cancelled) {
+        Q_EMIT vdm->currentChangingCancelled();
+        return;
+    }
+
+    const qreal flickSign = (-m_lastSwipeDelta.x()) * (leftNext ? 1.0 : -1.0);
+    const bool fastFlick = (std::abs(m_lastSwipeDelta.x()) >= kRealtimeFlickVelocity)
+        && ((flickSign * finalOffset) > 0.0)
+        && (std::abs(finalOffset) >= kRealtimeFlickMinProgress);
+    const bool commit = (std::abs(finalOffset) >= kRealtimeCommitProgress) || fastFlick;
+
+    if (!commit) {
+        Q_EMIT vdm->currentChangingCancelled();
+        return;
+    }
+
+    const bool wrap = vdm->isNavigationWrappingAround();
+    VirtualDesktop *target = (finalOffset > 0.0)
+        ? vdm->next(startDesktop, wrap)
+        : vdm->previous(startDesktop, wrap);
+    if (target && target != startDesktop) {
+        vdm->setCurrent(target, output);
+    } else {
+        Q_EMIT vdm->currentChangingCancelled();
+    }
 }
 
 qreal GestureOverrideFilter::swipeMinDelta() const
@@ -568,6 +778,13 @@ void GestureOverrideFilter::resetSwipeState()
     m_swipeFired = false;
     m_tabBoxSession = false;
     m_systemControlSession = false;
+    m_overviewSession = false;
+    m_overviewState = nullptr;
+    m_overviewFactor = 0.0;
+    m_desktopSession = false;
+    m_desktopStart = nullptr;
+    m_desktopOutput = nullptr;
+    m_desktopOffset = 0.0;
     m_tabBoxStepAccumX = 0.0;
     m_tabBoxStepAccumY = 0.0;
     m_systemPercentAccum = 0.0;
@@ -577,6 +794,7 @@ void GestureOverrideFilter::resetSwipeState()
     m_lastSentVolumePercent = -1;
     m_swipeAxis = SwipeAxis::None;
     m_swipeDelta = QPointF();
+    m_lastSwipeDelta = QPointF();
 }
 
 void GestureOverrideFilter::resetPinchState()
@@ -909,11 +1127,58 @@ void GestureOverrideFilter::closeTabBox()
     }
 }
 
+bool GestureOverrideFilter::pointerAxis(PointerAxisEvent *event)
+{
+    if (!event || !m_pluginEnabled) {
+        return false;
+    }
+    // Never delay mouse wheels or non-finger scroll devices.
+    if (event->source != PointerAxisSource::Finger) {
+        return false;
+    }
+    // Never leak accidental 2-finger scroll while a 3/4-finger gesture is active.
+    if (m_activeSwipeFingers >= 3 || m_activePinchFingers >= 3) {
+        return true;
+    }
+
+    const bool isStop = (event->delta == 0.0 && event->deltaV120 == 0);
+    if (isStop) {
+        const bool suppressStop = m_fingerScrollActive && !m_fingerScrollPassed;
+        m_fingerScrollActive = false;
+        m_fingerScrollPassed = false;
+        m_fingerScrollAccum = 0.0;
+        return suppressStop;
+    }
+
+    const qint64 now = m_clock.elapsed();
+    if (!m_fingerScrollActive || ((now - m_fingerScrollStartMs) > 250 && !m_fingerScrollPassed)) {
+        m_fingerScrollActive = true;
+        m_fingerScrollPassed = false;
+        m_fingerScrollStartMs = now;
+        m_fingerScrollAccum = 0.0;
+    }
+
+    if (!m_fingerScrollPassed) {
+        m_fingerScrollAccum += std::abs(event->delta);
+        if ((now - m_fingerScrollStartMs) < kFingerScrollGraceMs && m_fingerScrollAccum < kFingerScrollGraceDelta) {
+            return true; // Hold back tiny initial scroll burst in case a 3rd/4th finger is landing.
+        }
+        m_fingerScrollPassed = true;
+    }
+
+    return false;
+}
+
 bool GestureOverrideFilter::swipeGestureBegin(PointerSwipeGestureBeginEvent *event)
 {
     if (!event || event->fingerCount < 3 || !hasEnabledSwipeForFingers(event->fingerCount)) {
         return false;
     }
+
+    // Abort any pending 2-finger scroll grace burst so it never leaks to the app.
+    m_fingerScrollActive = false;
+    m_fingerScrollPassed = false;
+    m_fingerScrollAccum = 0.0;
 
     resetSwipeState();
     m_activeSwipeFingers = event->fingerCount;
@@ -936,6 +1201,7 @@ bool GestureOverrideFilter::swipeGestureUpdate(PointerSwipeGestureUpdateEvent *e
     }
 
     m_swipeDelta += event->delta;
+    m_lastSwipeDelta = event->delta;
 
     if (m_swipeAxis == SwipeAxis::None && std::hypot(m_swipeDelta.x(), m_swipeDelta.y()) >= kAxisLockThreshold) {
         m_swipeAxis = (std::abs(m_swipeDelta.x()) >= std::abs(m_swipeDelta.y()))
@@ -944,6 +1210,18 @@ bool GestureOverrideFilter::swipeGestureUpdate(PointerSwipeGestureUpdateEvent *e
     }
 
     if (m_swipeAxis == SwipeAxis::None) {
+        return true;
+    }
+
+    // Live 1:1 Overview zoom tracking (GNOME / Windows 11 style).
+    if (m_overviewSession) {
+        updateOverviewSession(event->delta.y());
+        return true;
+    }
+
+    // Live 1:1 Virtual Desktop sliding (normal desktop and inside Overview).
+    if (m_desktopSession) {
+        updateDesktopSession(event->delta.x());
         return true;
     }
 
@@ -992,6 +1270,47 @@ bool GestureOverrideFilter::swipeGestureUpdate(PointerSwipeGestureUpdateEvent *e
             applyContinuousSystemControl(m_swipeDelta.y(), false);
             return true;
         }
+
+        // Start 1:1 live Overview zoom immediately on vertical axis lock.
+        const bool inOverview = isOverviewActive();
+        if (!id.isEmpty() && isRealtimeOverviewGesture(id, inOverview)) {
+            if (EffectTogglableState *ovState = findOverviewState()) {
+                m_swipeFired = true;
+                m_overviewSession = true;
+                m_overviewState = ovState;
+                m_overviewOpening = !inOverview;
+                const auto it = m_rules.constFind(id);
+                if (it != m_rules.constEnd()) {
+                    qInfo().noquote() << QStringLiteral("KDE-gesture-plugin: %1 detected (1:1 Overview)").arg(it->label);
+                }
+                updateOverviewSession(m_swipeDelta.y());
+                return true;
+            }
+        }
+    }
+
+    // Start 1:1 live Virtual Desktop slide immediately on horizontal axis lock.
+    if (!m_swipeFired && m_swipeAxis == SwipeAxis::Horizontal) {
+        const QString id = resolveSwipeGestureId(m_activeSwipeFingers, m_swipeAxis, m_swipeDelta.x(), m_swipeDelta.y());
+        const bool inOverview = isOverviewActive();
+        if (!id.isEmpty() && isRealtimeDesktopGesture(id, inOverview)) {
+            VirtualDesktopManager *vdm = VirtualDesktopManager::self();
+            LogicalOutput *out = KWin::workspace() ? KWin::workspace()->activeOutput() : nullptr;
+            VirtualDesktop *cur = vdm ? vdm->currentDesktop(out) : nullptr;
+            if (vdm && cur) {
+                m_swipeFired = true;
+                m_desktopSession = true;
+                m_desktopStart = cur;
+                m_desktopOutput = out;
+                m_desktopLeftNext = desktopLeftIsNext(id, inOverview);
+                const auto it = m_rules.constFind(id);
+                if (it != m_rules.constEnd()) {
+                    qInfo().noquote() << QStringLiteral("KDE-gesture-plugin: %1 detected (1:1 Desktop)").arg(it->label);
+                }
+                updateDesktopSession(m_swipeDelta.x());
+                return true;
+            }
+        }
     }
 
     // Trigger immediately on update once threshold is reached (snappy Windows 11 feel)
@@ -1037,6 +1356,18 @@ bool GestureOverrideFilter::swipeGestureEnd(PointerSwipeGestureEndEvent *)
         return true;
     }
 
+    if (m_overviewSession) {
+        finishOverviewSession(false);
+        resetSwipeState();
+        return true;
+    }
+
+    if (m_desktopSession) {
+        finishDesktopSession(false);
+        resetSwipeState();
+        return true;
+    }
+
     if (m_systemControlSession) {
         flushPendingBrightness();
         flushPendingVolume();
@@ -1065,6 +1396,18 @@ bool GestureOverrideFilter::swipeGestureCancelled(PointerSwipeGestureCancelEvent
 {
     if (m_activeSwipeFingers == 0) {
         return false;
+    }
+
+    if (m_overviewSession) {
+        finishOverviewSession(true);
+        resetSwipeState();
+        return true;
+    }
+
+    if (m_desktopSession) {
+        finishDesktopSession(true);
+        resetSwipeState();
+        return true;
     }
 
     if (m_tabBoxSession) {

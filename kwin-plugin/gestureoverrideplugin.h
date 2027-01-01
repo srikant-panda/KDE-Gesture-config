@@ -24,6 +24,10 @@ class QObject;
 namespace KWin
 {
 
+class EffectTogglableState;
+class LogicalOutput;
+class VirtualDesktop;
+
 struct GestureRule
 {
     QString gestureId;
@@ -39,6 +43,8 @@ class GestureOverrideFilter : public InputEventFilter
 public:
     explicit GestureOverrideFilter();
     ~GestureOverrideFilter() override;
+
+    bool pointerAxis(PointerAxisEvent *event) override;
 
     bool swipeGestureBegin(PointerSwipeGestureBeginEvent *event) override;
     bool swipeGestureUpdate(PointerSwipeGestureUpdateEvent *event) override;
@@ -65,6 +71,16 @@ private:
     bool hasEnabledPinchForFingers(int fingers) const;
     bool isWindowSwitcherGesture(const QString &gestureId) const;
     bool isContinuousSystemGesture(const QString &gestureId) const;
+    bool isRealtimeOverviewGesture(const QString &gestureId, bool inOverview) const;
+    bool isRealtimeDesktopGesture(const QString &gestureId, bool inOverview) const;
+    EffectTogglableState *findOverviewState() const;
+    qreal overviewDragDistance() const;
+    qreal desktopDragDistance() const;
+    bool desktopLeftIsNext(const QString &gestureId, bool inOverview) const;
+    void updateOverviewSession(qreal deltaY);
+    void finishOverviewSession(bool cancelled);
+    void updateDesktopSession(qreal deltaX);
+    void finishDesktopSession(bool cancelled);
     QString resolveSwipeGestureId(int fingers, SwipeAxis axis, qreal dx, qreal dy) const;
     QString resolvePinchGestureId(int fingers, qreal scale) const;
     static QString debounceGroupFor(const QString &gestureId);
@@ -122,12 +138,29 @@ private:
     bool m_swipeFired = false;
     bool m_tabBoxSession = false;
     bool m_systemControlSession = false;
+    bool m_overviewSession = false;
+    bool m_overviewOpening = true;
+    qreal m_overviewFactor = 0.0;
+    EffectTogglableState *m_overviewState = nullptr;
+    bool m_desktopSession = false;
+    bool m_desktopLeftNext = true;
+    qreal m_desktopOffset = 0.0;
+    VirtualDesktop *m_desktopStart = nullptr;
+    LogicalOutput *m_desktopOutput = nullptr;
     qreal m_tabBoxStepAccumX = 0.0;
     qreal m_tabBoxStepAccumY = 0.0;
     qreal m_systemPercentAccum = 0.0;
     QString m_lastSystemGestureId;
     SwipeAxis m_swipeAxis = SwipeAxis::None;
     QPointF m_swipeDelta;
+    QPointF m_lastSwipeDelta;
+
+    // 2-finger scroll grace guard to prevent staggered 3/4-finger landings
+    // from accidentally scrolling the window underneath first.
+    bool m_fingerScrollActive = false;
+    bool m_fingerScrollPassed = false;
+    qint64 m_fingerScrollStartMs = 0;
+    qreal m_fingerScrollAccum = 0.0;
 
     // Cached PowerDevil brightness state (updated asynchronously + via D-Bus signals)
     bool m_hasBrightnessValue = false;
