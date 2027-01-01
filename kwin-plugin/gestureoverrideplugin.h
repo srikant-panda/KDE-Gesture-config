@@ -129,7 +129,7 @@ private:
     int m_swipeThresholdPercent = 65;
     int m_taskSwitcherThresholdPercent = 65;
     int m_pinchThresholdPercent = 60;
-    int m_debounceMs = 150;
+    int m_debounceMs = 50;
     QString m_tabBoxLayoutName = QStringLiteral("thumbnail_grid");
     QHash<QString, GestureRule> m_rules;
 

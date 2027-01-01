@@ -122,8 +122,8 @@ private:
     int m_taskSwitcherThreshold = 65;
     int m_savedPinchThreshold = 60;
     int m_pinchThreshold = 60;
-    int m_savedDebounceMs = 150;
-    int m_debounceMs = 150;
+    int m_savedDebounceMs = 50;
+    int m_debounceMs = 50;
     bool m_savedAllowCustomCommands = false;
     bool m_allowCustomCommands = false;
 

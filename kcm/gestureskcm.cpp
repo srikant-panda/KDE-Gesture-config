@@ -119,11 +119,11 @@ QList<GestureDefinition> buildDefinitions()
         {QStringLiteral("swipe-3-left"), QStringLiteral("Swipe3Left"), i18n("Three-finger swipe left"), i18n("3-finger Swipe"), QStringLiteral("WindowManagement"), QStringLiteral("PreviousWindow"), true},
         {QStringLiteral("swipe-3-right"), QStringLiteral("Swipe3Right"), i18n("Three-finger swipe right"), i18n("3-finger Swipe"), QStringLiteral("WindowManagement"), QStringLiteral("NextWindow"), true},
         {QStringLiteral("swipe-3-up"), QStringLiteral("Swipe3Up"), i18n("Three-finger swipe up"), i18n("3-finger Swipe"), QStringLiteral("KWinEffect"), QStringLiteral("Overview"), false},
-        {QStringLiteral("swipe-3-down"), QStringLiteral("Swipe3Down"), i18n("Three-finger swipe down"), i18n("3-finger Swipe"), QStringLiteral("WindowManagement"), QStringLiteral("Minimize"), false},
+        {QStringLiteral("swipe-3-down"), QStringLiteral("Swipe3Down"), i18n("Three-finger swipe down"), i18n("3-finger Swipe"), QStringLiteral("KWinEffect"), QStringLiteral("ShowDesktop"), false},
         {QStringLiteral("swipe-4-left"), QStringLiteral("Swipe4Left"), i18n("Four-finger swipe left"), i18n("4-finger Swipe"), QStringLiteral("VirtualDesktop"), QStringLiteral("Next"), false},
         {QStringLiteral("swipe-4-right"), QStringLiteral("Swipe4Right"), i18n("Four-finger swipe right"), i18n("4-finger Swipe"), QStringLiteral("VirtualDesktop"), QStringLiteral("Previous"), false},
-        {QStringLiteral("swipe-4-up"), QStringLiteral("Swipe4Up"), i18n("Four-finger swipe up"), i18n("4-finger Swipe"), QStringLiteral("SystemControl"), QStringLiteral("BrightnessUp"), false},
-        {QStringLiteral("swipe-4-down"), QStringLiteral("Swipe4Down"), i18n("Four-finger swipe down"), i18n("4-finger Swipe"), QStringLiteral("SystemControl"), QStringLiteral("BrightnessDown"), false},
+        {QStringLiteral("swipe-4-up"), QStringLiteral("Swipe4Up"), i18n("Four-finger swipe up"), i18n("4-finger Swipe"), QStringLiteral("SystemControl"), QStringLiteral("VolumeUp"), false},
+        {QStringLiteral("swipe-4-down"), QStringLiteral("Swipe4Down"), i18n("Four-finger swipe down"), i18n("4-finger Swipe"), QStringLiteral("SystemControl"), QStringLiteral("VolumeDown"), false},
         {QStringLiteral("pinch-4-in"), QStringLiteral("Pinch4In"), i18n("Four-finger pinch in"), i18n("4-finger Pinch"), QStringLiteral("WindowManagement"), QStringLiteral("Maximize"), false},
         {QStringLiteral("pinch-4-out"), QStringLiteral("Pinch4Out"), i18n("Four-finger pinch out"), i18n("4-finger Pinch"), QStringLiteral("WindowManagement"), QStringLiteral("Maximize"), false},
     };
@@ -565,7 +565,7 @@ void GesturesKcm::rebuildStateFromDefaults()
     m_swipeThreshold = 65;
     m_taskSwitcherThreshold = 65;
     m_pinchThreshold = 60;
-    m_debounceMs = 150;
+    m_debounceMs = 50;
     m_allowCustomCommands = false;
     m_states.clear();
     m_states.reserve(m_definitions.size());
@@ -584,7 +584,7 @@ void GesturesKcm::load()
     m_swipeThreshold = std::clamp(group.readEntry(QStringLiteral("SwipeThreshold"), 65), 30, 100);
     m_taskSwitcherThreshold = std::clamp(group.readEntry(QStringLiteral("TaskSwitcherThreshold"), 65), 30, 100);
     m_pinchThreshold = std::clamp(group.readEntry(QStringLiteral("PinchThreshold"), 60), 30, 100);
-    m_debounceMs = std::clamp(group.readEntry(QStringLiteral("DebounceMs"), 150), 50, 1000);
+    m_debounceMs = std::clamp(group.readEntry(QStringLiteral("DebounceMs"), 50), 50, 1000);
     m_allowCustomCommands = group.readEntry(QStringLiteral("AllowCustomCommands"), false);
 
     m_states.clear();
@@ -687,7 +687,7 @@ void GesturesKcm::updateDirtyState()
         && (m_swipeThreshold == 65)
         && (m_taskSwitcherThreshold == 65)
         && (m_pinchThreshold == 60)
-        && (m_debounceMs == 150)
+        && (m_debounceMs == 50)
         && !m_allowCustomCommands;
 
     for (int i = 0; i < m_definitions.size(); ++i) {

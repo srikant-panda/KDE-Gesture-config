@@ -22,7 +22,7 @@ Item {
     // Executor-level debounce per gesture group (e.g. swipe-3-h, swipe-3-v,
     // swipe-4-h, swipe-4-v, pinch-4) so bouncy repeats in the same group are
     // blocked without delaying a different gesture type.
-    property int debounceMs: 150
+    property int debounceMs: 50
 
     property var _lastExecutedByGroup: ({})
 

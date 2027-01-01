@@ -56,8 +56,8 @@ QtObject {
             gestureId: "swipe-3-down",
             configPrefix: "Swipe3Down",
             enabled: true,
-            actionType: "WindowManagement",
-            actionValue: "Minimize"
+            actionType: "KWinEffect",
+            actionValue: "ShowDesktop"
         },
         {
             gestureId: "swipe-4-left",
@@ -78,14 +78,14 @@ QtObject {
             configPrefix: "Swipe4Up",
             enabled: true,
             actionType: "SystemControl",
-            actionValue: "BrightnessUp"
+            actionValue: "VolumeUp"
         },
         {
             gestureId: "swipe-4-down",
             configPrefix: "Swipe4Down",
             enabled: true,
             actionType: "SystemControl",
-            actionValue: "BrightnessDown"
+            actionValue: "VolumeDown"
         },
         {
             gestureId: "pinch-4-in",
@@ -108,7 +108,7 @@ QtObject {
     property real swipeThreshold: 0.65
     property real taskSwitcherThreshold: 0.65
     property real pinchThreshold: 0.60
-    property int debounceMs: 150
+    property int debounceMs: 50
     property var _lookup: ({})
     property int mappingCount: 0
     property int enabledCount: 0
@@ -185,7 +185,7 @@ QtObject {
         let nextSwipeThreshold = 0.65;
         let nextTaskSwitcherThreshold = 0.65;
         let nextPinchThreshold = 0.60;
-        let nextDebounceMs = 150;
+        let nextDebounceMs = 50;
 
         if (config) {
             const schema = Number(config.SchemaVersion);
@@ -200,7 +200,7 @@ QtObject {
             nextSwipeThreshold = _readClampedInt("SwipeThreshold", 65, 30, 100) / 100.0;
             nextTaskSwitcherThreshold = _readClampedInt("TaskSwitcherThreshold", 65, 30, 100) / 100.0;
             nextPinchThreshold = _readClampedInt("PinchThreshold", 60, 30, 100) / 100.0;
-            nextDebounceMs = _readClampedInt("DebounceMs", 150, 50, 1000);
+            nextDebounceMs = _readClampedInt("DebounceMs", 50, 50, 1000);
 
             // 1. Read structured per-gesture KConfigXT entries
             for (let i = 0; i < defaultMappings.length; ++i) {

@@ -81,7 +81,7 @@ private Q_SLOTS:
         QCOMPARE(registry->property("swipeThreshold").toDouble(), 0.65);
         QCOMPARE(registry->property("taskSwitcherThreshold").toDouble(), 0.65);
         QCOMPARE(registry->property("pinchThreshold").toDouble(), 0.60);
-        QCOMPARE(registry->property("debounceMs").toInt(), 150);
+        QCOMPARE(registry->property("debounceMs").toInt(), 50);
 
         QVariant action;
         QMetaObject::invokeMethod(registry.get(), "getAction", Q_RETURN_ARG(QVariant, action), Q_ARG(QVariant, QStringLiteral("swipe-3-up")));

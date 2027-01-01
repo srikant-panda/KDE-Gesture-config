@@ -33,7 +33,7 @@
         </entry>
         <entry name="DebounceMs" type="Int">
             <label>Minimum delay in milliseconds between repeated gesture activations</label>
-            <default>150</default>
+            <default>50</default>
             <min>50</min>
             <max>1000</max>
         </entry>
@@ -80,10 +80,10 @@
             <default>true</default>
         </entry>
         <entry name="Swipe3DownActionType" type="String">
-            <default>WindowManagement</default>
+            <default>KWinEffect</default>
         </entry>
         <entry name="Swipe3DownActionValue" type="String">
-            <default>Minimize</default>
+            <default>ShowDesktop</default>
         </entry>
 
         <!-- Four-finger swipe left -->
@@ -116,7 +116,7 @@
             <default>SystemControl</default>
         </entry>
         <entry name="Swipe4UpActionValue" type="String">
-            <default>BrightnessUp</default>
+            <default>VolumeUp</default>
         </entry>
 
         <!-- Four-finger swipe down -->
@@ -127,7 +127,7 @@
             <default>SystemControl</default>
         </entry>
         <entry name="Swipe4DownActionValue" type="String">
-            <default>BrightnessDown</default>
+            <default>VolumeDown</default>
         </entry>
 
         <!-- Four-finger pinch in -->

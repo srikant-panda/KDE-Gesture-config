@@ -50,7 +50,7 @@ Native touchpad gesture customization plugin for **KDE Plasma 6 (Wayland)** with
 | Swipe sensitivity | `50%` | `SwipeThreshold=65` |
 | Pinch sensitivity | `57%` | `PinchThreshold=60` |
 | Task switcher sensitivity | `50%` | `TaskSwitcherThreshold=65` |
-| Repeat delay | `150 ms` | `DebounceMs=150` |
+| Repeat delay | `50 ms` | `DebounceMs=50` |
 | Touchpad gestures | On | `Enabled=true` |
 | Apps & commands | Off | `AllowCustomCommands=false` |
 
@@ -61,10 +61,10 @@ Native touchpad gesture customization plugin for **KDE Plasma 6 (Wayland)** with
 | Three-finger swipe left | `WindowManagement` | `PreviousWindow` (interactive `Alt+Shift+Tab`) |
 | Three-finger swipe right | `WindowManagement` | `NextWindow` (interactive `Alt+Tab`) |
 | Three-finger swipe up | `KWinEffect` | `Overview` |
-| Three-finger swipe down | `WindowManagement` | `Minimize` |
+| Three-finger swipe down | `KWinEffect` | `ShowDesktop` |
 | Four-finger swipe left | `VirtualDesktop` | `Next` (natural direction) |
 | Four-finger swipe right | `VirtualDesktop` | `Previous` (natural direction) |
-| Four-finger vertical swipe (up / down) | `SystemControl` | `Brightness` (`BrightnessUp` / `BrightnessDown`) |
+| Four-finger vertical swipe (up / down) | `SystemControl` | `Volume` (`VolumeUp` / `VolumeDown`) |
 | Four-finger pinch in | `WindowManagement` | `Maximize` |
 | Four-finger pinch out | `WindowManagement` | `Maximize` |
 
